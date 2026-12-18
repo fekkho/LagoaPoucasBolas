@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Lagoa Poucas Bolas">
+<defs><linearGradient id="ceu" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#101a27"/><stop offset=".55" stop-color="#4d4144"/><stop offset="1" stop-color="#c47f45"/></linearGradient>
+<linearGradient id="agua" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3d5f62"/><stop offset=".3" stop-color="#1d4148"/><stop offset="1" stop-color="#050f14"/></linearGradient>
+<radialGradient id="luz"><stop offset="0" stop-color="#79b0aa" stop-opacity=".75"/><stop offset="1" stop-color="#3d7a7c" stop-opacity="0"/></radialGradient>
+<linearGradient id="corpo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#34483f"/><stop offset=".45" stop-color="#15272a"/><stop offset="1" stop-color="#081317"/></linearGradient>
+<linearGradient id="aco" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f6f3ea"/><stop offset="1" stop-color="#9eabb0"/></linearGradient>
+<clipPath id="pele"><path d="M394 324 C362 294 322 271 270 262 C200 251 142 286 98 318 L40 258 C60 308 60 356 36 412 L100 352 C150 394 232 422 298 404 C342 393 370 376 388 356 L334 346Z"/></clipPath><clipPath id="borda"><rect width="512" height="512" rx="96"/></clipPath></defs>
+<g clip-path="url(#borda)">
+<rect width="512" height="190" fill="url(#ceu)"/>
+<circle cx="186" cy="172" r="78" fill="#f0b160"/>
+<path d="M-10 188 L3 152 L17 175 L25 142 L33 175 L45 153 L57 175 L71 164 L85 175 L99 136 L112 175 L126 150 L140 175 L148 150 L157 175 L167 134 L177 175 L187 137 L197 175 L205 135 L213 175 L224 139 L236 175 L247 160 L257 175 L265 152 L273 175 L281 132 L289 175 L301 149 L314 175 L323 138 L333 175 L342 162 L351 175 L359 163 L367 175 L376 136 L384 175 L398 146 L412 175 L424 134 L436 175 L444 162 L452 175 L466 144 L481 175 L492 140 L503 175 L512 136 L521 175 L534 158 L548 175 L532 188Z" fill="#0b1519"/>
+<rect y="182" width="512" height="330" fill="url(#agua)"/>
+<path d="M112 192 H260 M134 204 H240 M150 216 H222" stroke="#f0b160" stroke-opacity=".6" stroke-width="4" stroke-linecap="round"/>
+<ellipse cx="256" cy="330" rx="270" ry="150" fill="url(#luz)"/>
+<path d="M440 0 V246" stroke="#e6e6de" stroke-width="4"/>
+<g>
+  <path d="M146 288 L166 226 L190 252 L208 212 L230 245 L250 208 L268 246 L288 222 L306 280Z" fill="#101f22" stroke="#c98a4a" stroke-opacity=".55" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M232 408 L208 460 L270 410Z M146 386 L112 432 L182 402Z" fill="#0b181b"/>
+  <path d="M394 324 C362 294 322 271 270 262 C200 251 142 286 98 318 L40 258 C60 308 60 356 36 412 L100 352 C150 394 232 422 298 404 C342 393 370 376 388 356 L334 346Z" fill="url(#corpo)"/>
+  <g clip-path="url(#pele)" fill="none" stroke="#8fb3a6">
+    <path d="M100 334 C170 318 240 322 300 332" stroke-opacity=".35" stroke-width="2.500"/>
+    <path d="M150 262 L136 400 M184 250 L170 410 M218 248 L206 420 M252 248 L244 420" stroke="#050d10" stroke-opacity=".55" stroke-width="13"/>
+    <path d="M40 262 L98 326 M46 290 L98 332 M50 335 L98 338 M46 378 L98 344 M38 408 L100 350" stroke-opacity=".28" stroke-width="2"/>
+  </g>
+  <path d="M398 324 C362 294 322 271 270 262 C200 251 142 286 98 318 L42 260" fill="none" stroke="#e9a860" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M308 282 C288 312 290 362 312 396" fill="none" stroke="#8fb3a6" stroke-opacity=".5" stroke-width="3.500"/>
+  <path d="M286 344 C256 340 232 352 218 378 C248 382 274 372 288 356Z" fill="#23393a" stroke="#8fb3a6" stroke-opacity=".35" stroke-width="2"/>
+  <path d="M394 324 L334 346 L388 356Z" fill="#04090b"/><path d="M387 327 L381 341 L375 331Z M371 333 L366 344 L360 337Z M357 338 L353 346 L348 341Z M381 354.500 L375 345 L369 352.500Z M365 351.500 L360 344 L354 349.500Z" fill="#efe8d6"/>
+  <circle cx="336" cy="310" r="12.500" fill="#f0b04f"/><ellipse cx="337" cy="310" rx="4" ry="9" fill="#0a1114"/>
+</g><g fill="none" stroke="url(#aco)" stroke-linecap="round" stroke-linejoin="round"><circle cx="440" cy="252" r="8" stroke-width="6" stroke="#e6e6de"/><path d="M439.500 262 V350 A27 27 0 0 1 386 350 V330 L402 347" stroke-width="10" stroke="#e6e6de"/></g>
+</g></svg>

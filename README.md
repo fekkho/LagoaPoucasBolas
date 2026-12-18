@@ -1,0 +1,114 @@
+<div align="center">
+
+<img src="imagens/arte-retangular.png" width="800" alt="Lagoa Poucas Bolas: um peixe predador no anzol de um pescador ao pôr do sol">
+
+# Lagoa Poucas Bolas
+
+**Pesque, colecione e equipe seu pescador.**
+
+Um jogo de pesca para o navegador, no computador e no celular.
+
+### [▶ Jogar agora](https://fekkho.github.io/LagoaPoucasBolas/)
+
+<img src="imagens/print-partida.png" width="800" alt="Uma carpa rara fisgada, com a barra de pesca na tela">
+
+</div>
+
+## O jogo
+
+Você tem **2 minutos** e **3 iscas**. Leve o anzol até os peixes, desvie do lixo e vença a briga na barra. Peixes seguidos aumentam o combo, peixes raros dão segundos extras, e tudo o que você pesca vira moeda.
+
+- **14 espécies** em 5 raridades, do Lambari ao lendário **Rei Bolota**
+- **Álbum** com a quantidade e o maior exemplar de cada peixe
+- **Loja** com 5 varas e 29 opções de visual
+- **Rankings** da semana, geral e pessoal
+- **Login com Discord**, com o progresso salvo na conta
+
+## Como jogar
+
+| Ação | Computador | Celular |
+|---|---|---|
+| Mover o anzol | Mova o mouse | Arraste o dedo em qualquer lugar |
+| Subir a zona verde | Segure o clique ou o espaço | Toque e segure |
+| Pausar | Esc, P ou botão de pausa | Botão de pausa |
+
+1. Encoste o anzol em um peixe para fisgar.
+2. Mantenha o peixe **dentro da zona verde** até encher a barra.
+3. **Fuja do lixo:** cada encostada custa uma isca. Sem iscas, a partida acaba.
+4. A cada 5 peixes seguidos, você recupera uma isca.
+5. Quase não deixou o peixe sair da zona? É **perfeito**, e os pontos valem x1,5.
+
+## Raridades
+
+| Raridade | Pontos | Moedas | Tempo extra |
+|---|---:|---:|---:|
+| Comum | 10 | 3 | – |
+| Incomum | 25 | 8 | – |
+| Raro | 60 | 20 | +3 s |
+| Épico | 150 | 50 | +5 s |
+| Lendário | 500 | 200 | +8 s |
+
+Valores base: peixes maiores rendem até 50% a mais.
+
+## Varas
+
+| Vara | Preço | Zona verde | Puxada | Extra |
+|---|---:|---:|---:|---|
+| Bambu | grátis | – | – | – |
+| Fibra | 800 | +10% | – | – |
+| Carbono | 2.500 | +15% | +12% | – |
+| Rio bravo | 7.000 | +20% | +20% | Segura melhor o peixe e atrai mais raros |
+| Vara do Rei | 18.000 | +28% | +28% | O melhor dos dois |
+
+## Telas
+
+<div align="center">
+
+<img src="imagens/print-menu.png" width="49%" alt="Menu inicial"> <img src="imagens/print-loja.png" width="49%" alt="Loja de varas e roupas">
+
+<img src="imagens/print-album.png" width="66%" alt="Álbum de peixes"> <img src="imagens/print-celular.png" width="18.5%" alt="Partida no celular em pé">
+
+</div>
+
+<details>
+<summary><b>Para desenvolvedores</b></summary>
+
+### Tecnologia
+
+HTML, CSS e JavaScript puros, com os peixes e o cenário desenhados por código em canvas. Não tem instalação nem etapa de build. Contas, loja e rankings usam o [Supabase](https://supabase.com).
+
+### Rodar no computador (Windows)
+
+```powershell
+powershell -ExecutionPolicy Bypass -File servidor.ps1
+```
+
+Depois abra <http://localhost:5510>. O login só funciona se esse endereço estiver liberado no Supabase, em **Authentication > URL Configuration**.
+
+### Usar seu próprio Supabase
+
+1. Rode o [`supabase/lagoa.sql`](supabase/lagoa.sql) no SQL Editor.
+2. Ative o Discord em **Authentication > Providers**.
+3. Coloque a URL e a chave **pública** do projeto em [`js/config.js`](js/config.js). A chave secreta nunca deve ir para o site.
+
+### Arquivos
+
+| Arquivo | O que tem |
+|---|---|
+| `js/data.js` | Peixes, raridades e lixos |
+| `js/items.js` | Varas e roupas da loja |
+| `js/game.js` | Partida, pontuação e controles |
+| `js/catch.js` | Barra de pesca |
+| `js/art.js`, `js/angler.js` | Desenho do cenário, dos peixes e do pescador |
+| `js/ui.js` | Menu, loja, álbum, ranking e resultado |
+| `js/save.js`, `js/cloud.js` | Progresso, login e comunicação com o banco |
+| `supabase/lagoa.sql` | Tabelas e regras do banco |
+
+Pontos, moedas e preços são conferidos no banco. Se mudar esses valores no jogo, mude também no `lagoa.sql` e rode de novo.
+
+</details>
+
+<div align="center">
+<br>
+Feito por <a href="https://github.com/fekkho">fekkho</a>
+</div>
