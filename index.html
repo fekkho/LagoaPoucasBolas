@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Lagoa Poucas Bolas</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="wrap">
+    <canvas id="game" width="960" height="600"></canvas>
+
+    <!-- MENU (página inteira) -->
+    <div id="menu" class="overlay menu-page">
+      <div class="menu-top">
+        <button id="btn-login" class="discord"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.3 5.3A17 17 0 0 0 15.1 4l-.5 1a15.600 15.600 0 0 0-5.200 0L8.900 4a17 17 0 0 0-4.200 1.300C2 9.300 1.300 13.200 1.600 17a17 17 0 0 0 5.200 2.600l1.100-1.800-1.700-.8.4-.3a12.200 12.200 0 0 0 10.800 0l.4.3-1.700.8 1.100 1.800a17 17 0 0 0 5.200-2.600c.4-4.400-.7-8.300-3.100-11.700ZM8.500 14.700c-1 0-1.900-1-1.900-2.100s.8-2.100 1.900-2.100 1.900 1 1.900 2.100-.8 2.100-1.900 2.100Zm7 0c-1 0-1.900-1-1.900-2.100s.8-2.100 1.900-2.100 1.900 1 1.900 2.100-.8 2.100-1.900 2.100Z"/></svg><span id="login-label">Entrar com Discord</span></button>
+        <div id="account" class="account hidden"><span id="account-pic"></span><b id="account-name"></b><button id="btn-logout" class="link">Sair</button></div>
+        <div class="wallet" title="Suas moedas"><i class="coin"></i><b class="coins">0</b></div>
+      </div>
+      <div class="menu-inner">
+        <header class="brand">
+          <p class="brand-top">Lagoa</p>
+          <h1 aria-label="Poucas Bolas"><span>Poucas</span> <span>Bolas</span></h1>
+          <div class="brand-line"><i></i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v11a4 4 0 0 0 8 0v-3l-3 3"/></svg><i></i></div>
+          <p class="tag">Pesque, colecione e equipe seu pescador.</p>
+        </header>
+        <nav class="menu-nav">
+          <button id="btn-play" class="primary">Jogar <small id="play-hint">2 minutos, 3 iscas</small></button>
+          <button id="btn-shop">Loja <small id="shop-hint">Varas e visual do pescador</small></button>
+          <button id="btn-album">Álbum <small id="menu-album"></small></button>
+          <button id="btn-rank">Ranking <small>Semana, geral e pessoal</small></button>
+          <button id="btn-help">Como jogar <small>Regras e controles</small></button>
+        </nav>
+        <footer class="menu-foot" id="menu-stats"></footer>
+      </div>
+    </div>
+
+    <!-- LOJA (página inteira) -->
+    <div id="shop" class="overlay shop-page hidden">
+      <header class="shop-head">
+        <button id="btn-shop-back" class="btn">Voltar</button>
+        <h2>Loja</h2>
+        <div class="wallet"><i class="coin"></i><b class="coins">0</b></div>
+      </header>
+      <div class="shop-body">
+        <section class="shop-preview">
+          <canvas id="shop-canvas"></canvas>
+          <div class="shop-info">
+            <h3 id="shop-name"></h3>
+            <p id="shop-desc"></p>
+            <div id="shop-fx" class="fx"></div>
+            <button id="btn-buy" class="btn big"></button>
+          </div>
+        </section>
+        <section class="shop-list">
+          <div class="tabs" id="shop-tabs"></div>
+          <div class="shop-grid" id="shop-grid"></div>
+        </section>
+      </div>
+    </div>
+    <!-- AJUDA -->
+    <div id="help" class="overlay hidden">
+      <div class="card">
+        <h2>Como jogar</h2>
+        <ol class="help-list">
+          <li><b>Mova o mouse ou o dedo</b> para levar o anzol até os peixes.</li>
+          <li><b>Desvie do lixo!</b> Cada lixo que encostar leva uma isca. Sem iscas, a partida acaba.</li>
+          <li>Quando um peixe morder, <b>segure o clique, o toque ou o espaço</b> para subir a zona verde. Solte para descer.</li>
+          <li>Mantenha o peixe dentro da barra até encher o progresso. Peixes raros são mais rápidos e imprevisíveis.</li>
+          <li>Pegue peixes seguidos para fazer <b>combo</b>. A cada 5 seguidos você recupera uma isca. Manter o peixe na barra quase o tempo todo vale <b>x1,5</b>.</li>
+          <li>Você tem <b>2 minutos</b>, e peixes raros dão segundos extras. A lagoa acelera e suja com o tempo. Complete o álbum e bata seu recorde!</li>
+          <li>Todo peixe rende <b>moedas</b>: quanto mais raro e maior, mais vale. Gaste na <b>loja</b> em varas melhores e no visual do pescador.</li>
+          <li>Para jogar é preciso entrar com o <b>Discord</b>. O progresso fica na sua conta. Seu nome e sua foto ficam visíveis para quem abrir o ranking.</li>
+        </ol>
+        <p class="hint">Esc ou P pausa o jogo.</p>
+        <button id="btn-help-back" class="btn">Voltar</button>
+      </div>
+    </div>
+
+    <!-- PAUSA -->
+    <div id="pause" class="overlay hidden">
+      <div class="card small">
+        <h2>Pausado</h2>
+        <button id="btn-resume" class="btn big">Continuar</button>
+        <button id="btn-quit" class="btn">Sair para o menu</button>
+      </div>
+    </div>
+
+    <!-- RESULTADO -->
+    <div id="over" class="overlay hidden">
+      <div class="card">
+        <h2>Fim da pescaria!</h2>
+        <div class="score" id="over-score">0</div>
+        <p class="best" id="over-best"></p>
+        <p class="stats" id="over-summary"></p>
+        <p class="sync" id="over-sync" role="status"></p>
+        <div class="catch-list" id="over-list"></div>
+        <div class="row">
+          <button id="btn-again" class="btn big">Jogar de novo</button>
+        </div>
+        <div class="row">
+          <button id="btn-over-shop" class="btn">Loja</button>
+          <button id="btn-over-rank" class="btn">Ranking</button>
+          <button id="btn-over-album" class="btn">Álbum</button>
+          <button id="btn-over-menu" class="btn">Menu</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ÁLBUM -->
+    <div id="album" class="overlay hidden">
+      <div class="card album-card">
+        <div class="album-head">
+          <h2>Álbum de peixes</h2>
+          <span id="album-count"></span>
+          <button id="btn-album-back" class="btn">Voltar</button>
+        </div>
+        <div class="album-grid" id="album-grid"></div>
+      </div>
+    </div>
+
+    <!-- RANKING (página inteira) -->
+    <div id="rank" class="overlay shop-page hidden">
+      <header class="shop-head">
+        <button id="btn-rank-back" class="btn">Voltar</button>
+        <h2>Ranking</h2>
+        <span class="head-gap"></span>
+      </header>
+      <div class="rank-body">
+        <div class="tabs" id="rank-tabs"></div>
+        <p class="rank-hint" id="rank-hint"></p>
+        <div class="rank-list" id="rank-list"></div>
+      </div>
+    </div>
+
+    <div id="notice" class="notice hidden" role="alert"></div>
+
+    <button id="btn-mute" class="icon-btn" title="Som"></button>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/items.js"></script>
+  <script src="js/art.js"></script>
+  <script src="js/angler.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/cloud.js"></script>
+  <script src="js/save.js"></script>
+  <script src="js/catch.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
