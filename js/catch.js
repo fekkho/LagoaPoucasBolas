@@ -156,7 +156,7 @@ class CatchGame {
     ctx.fillStyle = 'rgba(235,240,240,0.85)';
     ctx.shadowColor = 'rgba(0,0,0,0.7)';
     ctx.shadowBlur = 6;
-    ctx.fillText('Segure clique, toque ou espaço para subir a zona', W / 2, H - 18);
+    ctx.fillText(pointer.touch ? 'Toque e segure para subir a zona' : 'Segure clique ou espaço para subir a zona', W / 2, W < 700 ? H - 90 : H - 18);
     ctx.restore();
   }
 }

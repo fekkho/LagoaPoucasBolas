@@ -17,6 +17,7 @@ const UI = {
     this.$('btn-album').onclick = () => this.showAlbum('menu');
     this.$('btn-help').onclick = () => this.show('help');
     this.$('btn-help-back').onclick = () => this.showMenu();
+    this.$('btn-pause').onclick = () => pauseGame();
     this.$('btn-resume').onclick = () => resumeGame();
     this.$('btn-quit').onclick = () => quitToMenu();
     this.$('btn-again').onclick = () => startRound();

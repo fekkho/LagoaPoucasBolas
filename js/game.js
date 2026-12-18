@@ -1,7 +1,9 @@
 // Lagoa Poucas Bolas — loop principal do jogo.
 
 // Mundo lógico: altura base 600, largura acompanha a proporção da janela.
-const BASE_H = 600, MIN_W = 760;
+// Em pé (celular) o mundo fica mais estreito, para os peixes não ficarem minúsculos.
+const BASE_H = 600, MIN_W = 760, MIN_W_PORTRAIT = 480;
+const TOUCH_GAIN = 1.4; // quanto o anzol anda em relação ao dedo
 let W = 960, H = 600;
 let WATER_Y = 180, SAND_Y = 570;
 let VIEW_SCALE = 1, DPR = 1;
@@ -30,7 +32,7 @@ let run = null;
 let rodTipNow = { x: 360, y: 40 };
 
 const hook = { x: 520, y: 320, bait: true, cooldown: 0 };
-const pointer = { x: 520, y: 320, down: false };
+const pointer = { x: 520, y: 320, down: false, id: null, lastX: 0, lastY: 0, touch: matchMedia('(pointer: coarse)').matches };
 let keyHold = false;
 
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -41,9 +43,10 @@ function resize() {
   const vw = window.innerWidth, vh = window.innerHeight;
   let s = vh / BASE_H;
   let w = vw / s, h = BASE_H;
-  if (w < MIN_W) {
-    s = vw / MIN_W;
-    w = MIN_W;
+  const minW = vw < vh ? MIN_W_PORTRAIT : MIN_W;
+  if (w < minW) {
+    s = vw / minW;
+    w = minW;
     h = vh / s;
   }
   W = w;
@@ -176,6 +179,8 @@ function onBite(e) {
   e.hooked = true;
   catchGame = new CatchGame(e.sp, hook.x, Save.look.vara);
   state = 'catch';
+  // no toque, o dedo que arrastava o anzol não conta: é preciso tocar de novo
+  if (pointer.touch) pointer.down = false;
   Sfx.bite();
   addSplash(hook.x, hook.y, 'rgba(230,245,245,0.8)', 8);
 }
@@ -272,7 +277,8 @@ function update(dt) {
 
   if (state !== 'paused') {
     spawnTimer -= dt;
-    const density = W / 960;
+    // telas em pé são estreitas, mas fundas: a altura também conta
+    const density = (W / 960) * Math.min(1.7, H / BASE_H);
     const maxEntities = Math.round((state === 'menu' || state === 'over' ? 10 : 11) * density);
     if (spawnTimer <= 0 && entities.length < maxEntities) {
       spawnEntity();
@@ -385,9 +391,10 @@ function hudPanel(x, y, w, h) {
 
 function drawHUD() {
   const label = 'rgba(220,228,230,0.65)';
+  const compact = W < 700; // celular em pé: tudo em uma linha, sem o saldo de moedas
 
   // pontos / peixes / combo
-  hudPanel(16, 14, 230, 58);
+  hudPanel(16, 14, compact ? 216 : 230, 58);
   drawText('PONTOS', 30, 32, 12, label, 'left', 600, 2);
   drawText(String(run.score), 30, 62, 30, '#f2c46b', 'left', 700);
   drawText('PEIXES', 132, 32, 12, label, 'left', 600, 2);
@@ -400,19 +407,26 @@ function drawHUD() {
   // tempo
   const sec = Math.max(0, Math.ceil(run.time));
   const tm = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
-  hudPanel(W / 2 - 56, 14, 112, 52);
-  drawText(tm, W / 2, 52, 34, sec <= 10 ? '#e8786b' : '#ffffff', 'center', 700, 1);
+  const tx = compact ? 290 : W / 2, tw = compact ? 100 : 112;
+  hudPanel(tx - tw / 2, 14, tw, compact ? 58 : 52);
+  drawText(tm, tx, compact ? 55 : 52, 34, sec <= 10 ? '#e8786b' : '#ffffff', 'center', 700, 1);
 
   // moedas
-  hudPanel(W - 282, 14, 98, 52);
-  drawText('MOEDAS', W - 233, 31, 11, label, 'center', 600, 2);
-  drawText(String(Save.data.coins), W - 233, 57, 23, '#e0c98a', 'center', 700);
+  if (!compact) {
+    hudPanel(W - 282, 14, 98, 52);
+    drawText('MOEDAS', W - 233, 31, 11, label, 'center', 600, 2);
+    drawText(String(Save.data.coins), W - 233, 57, 23, '#e0c98a', 'center', 700);
+  }
 
   // iscas
-  hudPanel(W - 176, 14, 160, 52);
-  drawText('ISCAS', W - 162, 45, 12, label, 'left', 600, 2);
+  if (compact) {
+    hudPanel(W - 116, 14, 100, 58);
+  } else {
+    hudPanel(W - 176, 14, 160, 52);
+    drawText('ISCAS', W - 162, 45, 12, label, 'left', 600, 2);
+  }
   for (let i = 0; i < START_BAITS; i++) {
-    const ix = W - 96 + i * 26, iy = 30;
+    const ix = W - 96 + i * 26, iy = compact ? 33 : 30;
     ctx.save();
     ctx.globalAlpha = i < run.baits ? 1 : 0.22;
     ctx.strokeStyle = '#d3d9dd';
@@ -501,6 +515,7 @@ function frame(now) {
   update(dt);
   draw();
   UI.tick(t);
+  UI.$('btn-pause').classList.toggle('hidden', state !== 'play' && state !== 'catch');
   requestAnimationFrame(frame);
 }
 
@@ -510,16 +525,39 @@ function toCanvas(e) {
   pointer.x = ((e.clientX - r.left) / r.width) * W;
   pointer.y = ((e.clientY - r.top) / r.height) * H;
 }
-canvas.addEventListener('pointermove', e => toCanvas(e));
+// no toque o anzol anda junto com o arrasto, sem ficar escondido embaixo do dedo
+function dragHook(e) {
+  if (e.pointerId !== pointer.id) return;
+  const r = canvas.getBoundingClientRect();
+  if (state === 'play') {
+    const nx = pointer.x + ((e.clientX - pointer.lastX) / r.width) * W * TOUCH_GAIN;
+    const ny = pointer.y + ((e.clientY - pointer.lastY) / r.height) * H * TOUCH_GAIN;
+    pointer.x = Math.max(40, Math.min(W - 30, nx));
+    pointer.y = Math.max(WATER_Y + 14, Math.min(SAND_Y - 14, ny));
+  }
+  pointer.lastX = e.clientX;
+  pointer.lastY = e.clientY;
+}
+canvas.addEventListener('pointermove', e => (e.pointerType === 'touch' ? dragHook(e) : toCanvas(e)));
 canvas.addEventListener('pointerdown', e => {
-  toCanvas(e);
+  pointer.touch = e.pointerType === 'touch';
+  pointer.id = e.pointerId;
+  pointer.lastX = e.clientX;
+  pointer.lastY = e.clientY;
+  if (!pointer.touch) toCanvas(e);
   pointer.down = true;
   Sfx.init();
   if (canvas.setPointerCapture) canvas.setPointerCapture(e.pointerId);
 });
 const release = () => { pointer.down = false; };
-canvas.addEventListener('pointerup', release);
-canvas.addEventListener('pointercancel', release);
+const releaseOne = e => { if (e.pointerId === pointer.id) release(); };
+canvas.addEventListener('pointerup', releaseOne);
+canvas.addEventListener('pointercancel', releaseOne);
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+// trocou de aplicativo ou bloqueou a tela
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && (state === 'play' || state === 'catch')) { release(); pauseGame(); }
+});
 window.addEventListener('blur', () => { release(); keyHold = false; if (state === 'play' || state === 'catch') pauseGame(); });
 
 window.addEventListener('keydown', e => {
