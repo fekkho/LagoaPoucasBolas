@@ -31,6 +31,7 @@ const Save = {
       if (!item || item.slot !== slot || !this.owns(item)) this.data.look[slot] = DEFAULT_LOOK[slot];
     }
     this.look = this.resolveLook();
+    this.loadScene();
     return this.data;
   },
 
@@ -51,6 +52,7 @@ const Save = {
     d.games = st.partidas;
     d.totalFish = st.peixes;
     this.look = this.resolveLook();
+    if (!liveRun) this.loadScene();
     if (liveRun) {
       for (const c of liveRun.catches) this.registerCatch(FISH_BY_ID[c.id], c.cm);
       d.coins += liveRun.coins;
@@ -67,7 +69,7 @@ const Save = {
     return out;
   },
 
-  owns(item) { return item.preco === 0 || !!this.data.owned[item.id]; },
+  owns(item) { return (item.preco === 0 && !item.exclusivo) || !!this.data.owned[item.id]; },
 
   equipped(item) { return this.data.look[item.slot] === item.id; },
 
@@ -80,7 +82,7 @@ const Save = {
   },
 
   buy(item) {
-    if (this.owns(item) || this.data.coins < item.preco) return false;
+    if (item.exclusivo || this.owns(item) || this.data.coins < item.preco) return false;
     this.data.coins -= item.preco;
     this.data.owned[item.id] = true;
     return this.equip(item);
@@ -126,8 +128,32 @@ const Save = {
     return isBest;
   },
 
-  speciesFound() {
-    return FISH.filter(f => this.data.album[f.id] && this.data.album[f.id].count > 0).length;
+  count(id) { const e = this.data.album[id]; return e ? e.count : 0; },
+  speciesFound(cenario) {
+    return FISH.filter(f => (!cenario || f.cenario === cenario) && this.count(f.id) > 0).length;
+  },
+
+  // ---------- nível e cenários ----------
+  xp() { return FISH.reduce((s, f) => s + this.count(f.id) * f.xp, 0); },
+  nivel() { return nivelDe(this.xp()); },
+
+  // cada cenário pede nível e o álbum completo do anterior
+  unlocked(id) {
+    const i = CENARIOS.findIndex(c => c.id === id), nivel = this.nivel();
+    return i >= 0 && CENARIOS.slice(0, i + 1).every((c, k) =>
+      nivel >= c.nivel && (k === 0 || this.speciesFound(CENARIOS[k - 1].id) === fishOf(CENARIOS[k - 1].id).length));
+  },
+
+  cenario: 'lagoa', // onde o jogador está pescando
+  sceneKey: 'lpb_cenario',
+  loadScene() {
+    let id = null;
+    try { id = localStorage.getItem(this.sceneKey); } catch (e) { /* bloqueado */ }
+    this.cenario = this.unlocked(id) ? id : 'lagoa';
+  },
+  setScene(id) {
+    this.cenario = id;
+    try { localStorage.setItem(this.sceneKey, id); } catch (e) { /* bloqueado */ }
   },
 };
 
@@ -169,6 +195,7 @@ const Sfx = {
   lose()  { this.tone(320, 0.4, 'sawtooth', 0.06, -220); },
   trash() { this.tone(150, 0.25, 'square', 0.08, -70); this.tone(110, 0.25, 'square', 0.06, -40, 0.12); },
   buy()   { [988, 1319].forEach((f, i) => this.tone(f, 0.18, 'triangle', 0.1, 0, i * 0.08)); },
+  level() { [523, 784, 1046, 1568].forEach((f, i) => this.tone(f, 0.24, 'triangle', 0.11, 0, 0.5 + i * 0.1)); },
   equip() { this.tone(660, 0.08, 'triangle', 0.08); },
   tick()  { this.tone(1200, 0.03, 'square', 0.03); },
   end()   { [659, 523, 392, 523].forEach((f, i) => this.tone(f, 0.22, 'triangle', 0.1, 0, i * 0.15)); },

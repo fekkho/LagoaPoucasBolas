@@ -20,7 +20,7 @@
     <div id="menu" class="overlay menu-page">
       <div class="menu-top">
         <button id="btn-login" class="discord"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.3 5.3A17 17 0 0 0 15.1 4l-.5 1a15.600 15.600 0 0 0-5.200 0L8.900 4a17 17 0 0 0-4.200 1.300C2 9.300 1.300 13.200 1.600 17a17 17 0 0 0 5.200 2.600l1.100-1.800-1.700-.8.4-.3a12.200 12.200 0 0 0 10.800 0l.4.3-1.700.8 1.100 1.800a17 17 0 0 0 5.200-2.600c.4-4.400-.7-8.300-3.100-11.700ZM8.500 14.700c-1 0-1.900-1-1.900-2.100s.8-2.100 1.900-2.100 1.900 1 1.900 2.100-.8 2.100-1.900 2.100Zm7 0c-1 0-1.900-1-1.900-2.100s.8-2.100 1.900-2.100 1.900 1 1.900 2.100-.8 2.100-1.900 2.100Z"/></svg><span id="login-label">Entrar com Discord</span></button>
-        <div id="account" class="account hidden"><span id="account-pic"></span><b id="account-name"></b><button id="btn-logout" class="link">Sair</button></div>
+        <div id="account" class="account hidden"><span id="account-pic"></span><b id="account-name"></b><button id="btn-admin" class="link hidden">Painel</button><button id="btn-logout" class="link">Sair</button></div>
         <div class="wallet" title="Suas moedas"><i class="coin"></i><b class="coins">0</b></div>
       </div>
       <div class="menu-inner">
@@ -30,8 +30,11 @@
           <div class="brand-line"><i></i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v11a4 4 0 0 0 8 0v-3l-3 3"/></svg><i></i></div>
           <p class="tag">Pesque, colecione e equipe seu pescador.</p>
         </header>
+        <div id="maint" class="maint hidden" role="status"><b>Jogo em manutenção</b><span id="maint-text"></span></div>
+        <div id="menu-level" class="menu-level"></div>
         <nav class="menu-nav">
           <button id="btn-play" class="primary">Jogar <small id="play-hint">2 minutos, 3 iscas</small></button>
+          <button id="btn-worlds">Cenário <small id="menu-world"></small></button>
           <button id="btn-shop">Loja <small id="shop-hint">Varas e visual do pescador</small></button>
           <button id="btn-album">Álbum <small id="menu-album"></small></button>
           <button id="btn-rank">Ranking <small>Semana, geral e pessoal</small></button>
@@ -61,9 +64,43 @@
         <section class="shop-list">
           <div class="tabs" id="shop-tabs"></div>
           <div class="shop-grid" id="shop-grid"></div>
+          <form class="shop-code hidden" id="shop-code">
+            <h3>Resgatar código</h3>
+            <p>Tem um código? Digite aqui para receber um item exclusivo. Cada código vale uma vez por conta.</p>
+            <div class="code-row">
+              <input id="code-input" type="text" maxlength="40" placeholder="Seu código" aria-label="Código" autocomplete="off" autocapitalize="off" spellcheck="false">
+              <button id="btn-code" class="btn big" type="submit">Resgatar</button>
+            </div>
+            <p class="code-msg" id="code-msg" role="status"></p>
+          </form>
         </section>
       </div>
     </div>
+
+    <!-- CENÁRIOS (página inteira) -->
+    <div id="worlds" class="overlay shop-page hidden">
+      <header class="shop-head">
+        <button id="btn-worlds-back" class="btn">Voltar</button>
+        <h2>Cenários</h2>
+        <span class="head-gap"></span>
+      </header>
+      <div class="world-grid" id="world-grid"></div>
+    </div>
+
+    <!-- PAINEL DE MANUTENÇÃO (só para administradores) -->
+    <div id="admin" class="overlay hidden">
+      <div class="card admin-card">
+        <h2>Painel</h2>
+        <p>Situação do jogo: <b id="admin-state">…</b></p>
+        <p class="hint"><span id="admin-info">Carregando…</span> <button id="btn-admin-refresh" class="link">Atualizar</button></p>
+        <label for="admin-msg">Aviso para os jogadores</label>
+        <input id="admin-msg" type="text" maxlength="160" placeholder="Voltamos daqui a pouco.">
+        <p class="hint">Com o jogo pausado ninguém começa partida nem compra na loja, menos você. Quem já está pescando termina e salva normalmente.</p>
+        <button id="btn-admin-toggle" class="btn big" disabled>…</button>
+        <button id="btn-admin-back" class="btn">Voltar</button>
+      </div>
+    </div>
+
     <!-- AJUDA -->
     <div id="help" class="overlay hidden">
       <div class="card">
@@ -76,6 +113,7 @@
           <li>Pegue peixes seguidos para fazer <b>combo</b>. A cada 5 seguidos você recupera uma isca. Manter o peixe na barra quase o tempo todo vale <b>x1,5</b>.</li>
           <li>Você tem <b>2 minutos</b>, e peixes raros dão segundos extras. A lagoa acelera e suja com o tempo. Complete o álbum e bata seu recorde!</li>
           <li>Todo peixe rende <b>moedas</b>: quanto mais raro e maior, mais vale. Gaste na <b>loja</b> em varas melhores e no visual do pescador.</li>
+          <li>Cada peixe também dá <b>XP</b>. Subindo de nível e pescando <b>todas as espécies</b> de um cenário você libera o próximo, com peixes novos que valem mais.</li>
           <li>Para jogar é preciso entrar com o <b>Discord</b>. O progresso fica na sua conta. Seu nome e sua foto ficam visíveis para quem abrir o ranking.</li>
         </ol>
         <p class="hint">Esc, P ou o botão de pausa param o jogo.</p>
@@ -99,6 +137,7 @@
         <div class="score" id="over-score">0</div>
         <p class="best" id="over-best"></p>
         <p class="stats" id="over-summary"></p>
+        <div class="over-level" id="over-level"></div>
         <p class="sync" id="over-sync" role="status"></p>
         <div class="catch-list" id="over-list"></div>
         <div class="row">
@@ -121,6 +160,7 @@
           <span id="album-count"></span>
           <button id="btn-album-back" class="btn">Voltar</button>
         </div>
+        <div class="tabs" id="album-tabs"></div>
         <div class="album-grid" id="album-grid"></div>
       </div>
     </div>
@@ -147,6 +187,8 @@
 
   <script src="js/data.js"></script>
   <script src="js/items.js"></script>
+  <script src="js/extras.js"></script>
+  <script src="js/mundos.js"></script>
   <script src="js/art.js"></script>
   <script src="js/angler.js"></script>
   <script src="js/config.js"></script>

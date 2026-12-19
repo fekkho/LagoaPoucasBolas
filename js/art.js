@@ -92,6 +92,34 @@ const Art = (() => {
       ctx.shadowBlur = 26;
     }
 
+    if (sp.forma) {
+      Mundos.FORMAS[sp.forma](ctx, sp, L, ry, t, sil, lw, wig);
+      if (!sil) drawShine(ctx, ex, L, ry, t);
+      ctx.restore();
+      return;
+    }
+
+    // vela (dorsal alta) e bico
+    if (ex.includes('vela')) {
+      ctx.fillStyle = finFill;
+      ctx.strokeStyle = finEdge;
+      ctx.beginPath();
+      ctx.moveTo(0.3 * L, -0.7 * ry);
+      ctx.quadraticCurveTo(0.22 * L, -2.1 * ry, 0.06 * L, -1.75 * ry);
+      ctx.quadraticCurveTo(-0.1 * L, -1.5 * ry, -0.3 * L, -0.45 * ry);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    if (ex.includes('bico')) {
+      ctx.fillStyle = sil || shade(c.body, -0.35);
+      ctx.beginPath();
+      ctx.moveTo(0.46 * L, -0.28 * ry);
+      ctx.lineTo(0.76 * L, -0.02 * ry);
+      ctx.lineTo(0.46 * L, 0.16 * ry);
+      ctx.fill();
+    }
+
     // cauda
     const tailH = round ? Math.min(ry * 0.6, L * 0.2) : Math.min(ry * 1.1, L * 0.27);
     const tb = -0.36 * L, tw = wig * tailH * 0.22;
@@ -300,17 +328,18 @@ const Art = (() => {
         ctx.stroke();
       }
 
-      if (ex.includes('shine')) {
-        for (let i = 0; i < 3; i++) {
-          const a = t * 1.2 + i * 2.1;
-          const sx = 0.04 * L + Math.cos(a) * L * 0.5;
-          const sy = Math.sin(a) * ry * 1.2;
-          const s = ry * 0.14 * (0.5 + 0.5 * Math.sin(t * 5 + i));
-          star(ctx, sx, sy, s, 'rgba(255,240,190,0.9)');
-        }
-      }
+      drawShine(ctx, ex, L, ry, t);
     }
     ctx.restore();
+  }
+
+  function drawShine(ctx, ex, L, ry, t) {
+    if (!ex.includes('shine')) return;
+    for (let i = 0; i < 3; i++) {
+      const a = t * 1.2 + i * 2.1;
+      const s = ry * 0.14 * (0.5 + 0.5 * Math.sin(t * 5 + i));
+      star(ctx, 0.04 * L + Math.cos(a) * L * 0.5, Math.sin(a) * ry * 1.2, Math.max(0, s), 'rgba(255,240,190,0.9)');
+    }
   }
 
   function drawPattern(ctx, sp, L, ry, lw) {
@@ -329,6 +358,18 @@ const Art = (() => {
         ctx.lineTo(sx + 0.05 * L, ry);
         ctx.quadraticCurveTo(sx + 0.02 * L, 0, sx + 0.045 * L, -ry);
         ctx.fill();
+      }
+    } else if (sp.pattern === 'bands') {
+      // faixas claras de borda escura (peixe-palhaço)
+      for (const bx of [0.2, -0.06, -0.31]) {
+        for (const [cor, w] of [['#1b1512', 0.105], [a, 0.075]]) {
+          ctx.strokeStyle = cor;
+          ctx.lineWidth = w * L;
+          ctx.beginPath();
+          ctx.moveTo(bx * L, -ry);
+          ctx.quadraticCurveTo((bx + 0.05) * L, 0, bx * L, ry);
+          ctx.stroke();
+        }
       }
     } else if (sp.pattern === 'spots') {
       ctx.fillStyle = rgba(a, 0.55);
@@ -542,12 +583,13 @@ const Art = (() => {
   // ---------- CENÁRIO ----------
   let bgCache = null, bgKey = '';
 
-  function buildBackground(W, H, waterY, sandY, res) {
+  function buildBackground(W, H, waterY, sandY, res, mundo) {
     const c = document.createElement('canvas');
     c.width = Math.ceil(W * res);
     c.height = Math.ceil(H * res);
     const g = c.getContext('2d');
     g.scale(res, res);
+    if (mundo) { mundo.build(g, W, H, waterY, sandY); return c; }
 
     // céu de fim de tarde
     const sky = g.createLinearGradient(0, 0, 0, waterY);
@@ -673,15 +715,7 @@ const Art = (() => {
 
   function invalidate() { bgKey = ''; }
 
-  function drawBackground(ctx, W, H, waterY, sandY, t, res) {
-    const key = `${W}|${H}|${waterY}|${res}`;
-    if (key !== bgKey) {
-      bgCache = buildBackground(W, H, waterY, sandY, res);
-      bgKey = key;
-    }
-    ctx.drawImage(bgCache, 0, 0, W, H);
-
-    // nuvens finas
+  function drawClouds(ctx, W, waterY, t) {
     for (let i = 0; i < Math.ceil(W / 300); i++) {
       const s = 0.7 + hash(i + 4) * 0.8;
       const cy = 30 + hash(i + 9) * (waterY * 0.4);
@@ -695,6 +729,19 @@ const Art = (() => {
       ctx.ellipse(cx + 40 * s, cy - 5 * s, 50 * s, 6 * s, 0, 0, Math.PI * 2);
       ctx.fill();
     }
+  }
+
+  // cenario: 'lagoa' é desenhada aqui; 'rio' e 'mar' ficam em mundos.js
+  function drawBackground(ctx, W, H, waterY, sandY, t, res, cenario) {
+    const mundo = Mundos[cenario];
+    const key = `${W}|${H}|${waterY}|${res}|${cenario}`;
+    if (key !== bgKey) {
+      bgCache = buildBackground(W, H, waterY, sandY, res, mundo);
+      bgKey = key;
+    }
+    ctx.drawImage(bgCache, 0, 0, W, H);
+    drawClouds(ctx, W, waterY, t);
+    if (mundo) { mundo.live(ctx, W, H, waterY, sandY, t); return; }
 
     // reflexo do sol na superfície
     const sunX = W * 0.68;
@@ -787,18 +834,39 @@ const Art = (() => {
   }
 
   // névoa de profundidade (desenhada por cima dos peixes)
-  function drawDepthFog(ctx, W, H, waterY) {
+  function drawDepthFog(ctx, W, H, waterY, cenario) {
+    const fog = (Mundos[cenario] || {}).fog || ['rgba(8,30,38,0)', 'rgba(8,30,38,0.12)', 'rgba(6,22,28,0.45)'];
     const g = ctx.createLinearGradient(0, waterY, 0, H);
-    g.addColorStop(0, 'rgba(8,30,38,0)');
-    g.addColorStop(0.5, 'rgba(8,30,38,0.12)');
-    g.addColorStop(1, 'rgba(6,22,28,0.45)');
+    g.addColorStop(0, fog[0]);
+    g.addColorStop(0.5, fog[1]);
+    g.addColorStop(1, fog[2]);
     ctx.fillStyle = g;
     ctx.fillRect(0, waterY, W, H - waterY);
   }
 
   // ---------- PÍER E PESCADOR ----------
-  function drawDockAndPlayer(ctx, waterY, t, tension, look) {
-    const dockY = waterY - 20;
+  function drawDockAndPlayer(ctx, waterY, t, tension, look, cenario) {
+    // no mar o píer dá lugar a um barco, que balança com as ondas
+    const dockY = waterY - 20 + (cenario === 'mar' ? Math.sin(t * 1.1) * 2 : 0);
+    if (cenario === 'mar') Mundos.boat(ctx, waterY, t, dockY);
+    else drawDock(ctx, waterY, dockY);
+    drawGear(ctx, dockY);
+
+    ctx.save();
+    ctx.translate(170, dockY - 4);
+    Extras.pet(ctx, look.pet, t);
+    ctx.restore();
+
+    // pescador (montado com os itens equipados)
+    const hx = 214, hy = dockY - 4;
+    ctx.save();
+    ctx.translate(hx, hy);
+    const tip = Angler.draw(ctx, look, t, tension);
+    ctx.restore();
+    return { x: hx + tip.x, y: hy + tip.y };
+  }
+
+  function drawDock(ctx, waterY, dockY) {
     const dockW = 262;
 
     // estacas
@@ -841,6 +909,9 @@ const Art = (() => {
       ctx.stroke();
     }
 
+  }
+
+  function drawGear(ctx, dockY) {
     // balde de metal
     const bx = 70, by = dockY - 4;
     const bg = ctx.createLinearGradient(bx - 16, 0, bx + 16, 0);
@@ -873,14 +944,6 @@ const Art = (() => {
     ctx.fillRect(104, dockY - 20, 40, 4);
     ctx.fillStyle = '#9a8e6a';
     ctx.fillRect(121, dockY - 14, 6, 3);
-
-    // pescador (montado com os itens equipados)
-    const hx = 214, hy = dockY - 4;
-    ctx.save();
-    ctx.translate(hx, hy);
-    const tip = Angler.draw(ctx, look, t, tension);
-    ctx.restore();
-    return { x: hx + tip.x, y: hy + tip.y };
   }
 
   return {

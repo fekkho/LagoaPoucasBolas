@@ -86,7 +86,7 @@ function pickSpecies() {
     r -= peso(id);
     if (r <= 0) { rar = id; break; }
   }
-  const pool = FISH.filter(f => f.raridade === rar);
+  const pool = FISH.filter(f => f.cenario === Save.cenario && f.raridade === rar);
   return pool[Math.floor(Math.random() * pool.length)];
 }
 
@@ -102,8 +102,10 @@ function pressure() {
 }
 
 function spawnEntity() {
-  const dir = Math.random() < 0.5 ? 1 : -1;
+  const rio = Save.cenario === 'rio';
+  let dir = Math.random() < 0.5 ? 1 : -1;
   if (Math.random() < trashChance()) {
+    if (rio) dir = -1; // na correnteza o lixo só desce
     const def = TRASH[Math.floor(Math.random() * TRASH.length)];
     const y = depthToY(rand(def.depth[0], def.depth[1]));
     entities.push({
@@ -128,17 +130,21 @@ function spawnEntity() {
     });
   }
   entities[entities.length - 1].speed *= 1 + 0.35 * pressure();
+  // correnteza: quem desce vai mais rápido, quem sobe vai mais devagar
+  if (rio) entities[entities.length - 1].speed *= dir < 0 ? 1.3 : 0.85;
 }
 
 // ---------- RODADA ----------
 function startRound() {
   // só joga quem entrou com o Discord
   if (!Cloud.logged) { Cloud.login(); return; }
+  if (Cloud.maint && !Cloud.admin) { UI.showMenu(); UI.notice(`Jogo em manutenção. ${Cloud.maint}`); return; }
   Sfx.init();
   UI.hideAll();
-  entities = entities.filter(e => e.x > 0 && e.x < W);
+  entities = entities.filter(e => e.x > 0 && e.x < W && !e.hit && !e.fleeing);
   floats = [];
-  run = { score: 0, coins: 0,time: ROUND_TIME, baits: START_BAITS, combo: 0, best: 0, catches: [], newSpecies: [], lastTick: ROUND_TIME };
+  run = { score: 0, coins: 0, xp: 0, cenario: Save.cenario, time: ROUND_TIME, baits: START_BAITS, combo: 0, best: 0, catches: [], newSpecies: [], lastTick: ROUND_TIME,
+    nivel0: Save.nivel(), abertos0: CENARIOS.filter(c => Save.unlocked(c.id)).map(c => c.id) };
   hook.x = W * 0.55; hook.y = (WATER_Y + SAND_Y) / 2; hook.bait = true; hook.cooldown = 0.4;
   pointer.x = hook.x; pointer.y = hook.y;
   catchGame = null;
@@ -148,11 +154,39 @@ function startRound() {
   Cloud.startRun(run);
 }
 
+// troca o cenário do fundo e põe os peixes dele na água
+function enterScene(id) {
+  Save.setScene(id);
+  entities = [];
+  hooked = null;
+  for (let i = 0; i < Math.round(7 * W / 960); i++) {
+    spawnEntity();
+    entities[entities.length - 1].x = rand(80, W - 80);
+  }
+}
+
+// o servidor não aceitou abrir a partida (manutenção, cenário bloqueado ou banco antigo)
+function abortRound(r, motivo) {
+  if (run !== r || state === 'over' || state === 'menu') return;
+  state = 'menu';
+  run = null;
+  floats = [];
+  catchGame = null;
+  if (hooked) { hooked.hooked = false; hooked.fleeing = true; hooked = null; }
+  UI.showMenu();
+  UI.notice(motivo);
+}
+
 function endRound() {
   state = 'over';
   catchGame = null;
   if (hooked) { hooked.fleeing = true; hooked.hooked = false; hooked = null; }
   const isBest = Save.finishGame(run.score);
+  // prêmio por nível alcançado (o servidor faz a mesma conta)
+  run.nivel1 = Save.nivel();
+  run.premio = 0;
+  for (let n = run.nivel0 + 1; n <= run.nivel1; n++) run.premio += premioDoNivel(n);
+  if (run.premio) Save.addCoins(run.premio);
   Sfx.end();
   UI.showResults(run, isBest);
   Cloud.finishRun(run);
@@ -202,9 +236,11 @@ function onCatchWin() {
   const perfect = catchGame.perfect;
   run.combo++;
   run.best = Math.max(run.best, run.combo);
-  const pts = Math.round(rar.pontos * (1 + e.sizeN * 0.5) * comboMult() * (perfect ? 1.5 : 1));
+  const pts = Math.round(sp.pontos * (1 + e.sizeN * 0.5) * comboMult() * (perfect ? 1.5 : 1));
   run.score += pts;
+  const nivelAntes = Save.nivel();
   const { isNew, isRecord } = Save.registerCatch(sp, e.cm);
+  const nivelAgora = Save.nivel();
   run.catches.push({ id: sp.id, cm: e.cm, pts, perfect, combo: run.combo });
   if (isNew) run.newSpecies.push(sp.id);
 
@@ -214,8 +250,9 @@ function onCatchWin() {
   if (perfect) addFloat('PERFEITO  x1,5', fx, fy + 22, '#9fe0b4', 17, 1.8);
   if (isNew) addFloat('NOVA ESPÉCIE', fx, fy - 62, '#ffffff', 22, 2.2);
   else if (isRecord) addFloat('NOVO RECORDE', fx, fy - 62, '#ffffff', 20, 2);
-  const coins = Math.round(rar.moedas * (1 + e.sizeN * 0.5));
+  const coins = Math.round(sp.moedas * (1 + e.sizeN * 0.5));
   run.coins += coins;
+  run.xp += sp.xp;
   Save.addCoins(coins);
   addFloat(`+${coins} moedas`, fx, fy + 46, '#e0c98a', 18, 1.8);
 
@@ -228,6 +265,10 @@ function onCatchWin() {
   if (run.combo % COMBO_BAIT === 0 && run.baits < START_BAITS) {
     run.baits++;
     addFloat('+1 isca', fx, extraY, '#9fe0b4', 20, 1.8);
+  }
+  if (nivelAgora > nivelAntes) {
+    addFloat(`NÍVEL ${nivelAgora}`, W / 2, WATER_Y + 60, '#f2c46b', 40, 2.6);
+    Sfx.level();
   }
   addSplash(hook.x, fy, Art.rgba(rar.cor, 0.9), 18);
   Sfx.win();
@@ -302,7 +343,7 @@ function update(dt) {
       e.rot += e.spin * dt;
     }
   }
-  entities = entities.filter(e => e.hooked || (e.x > -240 && e.x < W + 240));
+  entities = entities.filter(e => e.hooked || (e.x > -260 && e.x < W + 260));
 
   if (Math.random() < dt * 3 * (W / 960)) bubbles.push({ x: rand(20, W - 20), y: SAND_Y, r: rand(1.5, 3.5), s: rand(30, 60) });
   for (const b of bubbles) { b.y -= b.s * dt; b.x += Math.sin(t * 3 + b.r) * 0.3; }
@@ -445,7 +486,7 @@ function drawHUD() {
 function draw() {
   ctx.setTransform(VIEW_SCALE * DPR, 0, 0, VIEW_SCALE * DPR, 0, 0);
   ctx.clearRect(0, 0, W, H);
-  Art.drawBackground(ctx, W, H, WATER_Y, SAND_Y, t, VIEW_SCALE * DPR);
+  Art.drawBackground(ctx, W, H, WATER_Y, SAND_Y, t, VIEW_SCALE * DPR, Save.cenario);
 
   // partículas em suspensão
   ctx.fillStyle = 'rgba(220,230,210,0.18)';
@@ -470,11 +511,11 @@ function draw() {
       Art.drawTrash(ctx, e.def.id, e.x, e.y, e.scale, e.rot, t);
     }
   }
-  Art.drawDepthFog(ctx, W, H, WATER_Y);
+  Art.drawDepthFog(ctx, W, H, WATER_Y, Save.cenario);
 
   const playing = state === 'play' || state === 'catch' || state === 'paused' || (state === 'over' && run);
   const tension = state === 'catch' ? 1 : 0;
-  rodTipNow = Art.drawDockAndPlayer(ctx, WATER_Y, t, tension, Save.look);
+  rodTipNow = Art.drawDockAndPlayer(ctx, WATER_Y, t, tension, Save.look, Save.cenario);
 
   if (playing) {
     ctx.strokeStyle = 'rgba(235,235,225,0.7)';
@@ -586,7 +627,7 @@ function resumeGame() {
 }
 function quitToMenu() {
   // saiu no meio da partida: os peixes já pescados contam
-  if (run && state === 'paused') Cloud.finishRun(run);
+  if (run && state === 'paused') Cloud.finishRun(run); // o prêmio de nível vem do servidor
   state = 'menu';
   run = null;
   floats = [];
@@ -601,9 +642,6 @@ Save.load();
 Sfx.muted = Save.data.muted;
 UI.init();
 UI.showMenu();
+enterScene(Save.cenario);
 Cloud.init();
-for (let i = 0; i < Math.round(7 * W / 960); i++) {
-  spawnEntity();
-  entities[entities.length - 1].x = rand(80, W - 80);
-}
 requestAnimationFrame(frame);

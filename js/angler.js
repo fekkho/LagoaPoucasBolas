@@ -23,10 +23,11 @@ const Angler = (() => {
     ctx.closePath();
   }
 
-  function drawTorso(ctx, c, b) {
+  function drawTorso(ctx, c, b, t) {
     torsoPath(ctx, b);
     ctx.fillStyle = c.cor;
     ctx.fill();
+    Extras.coat(ctx, c, b, t);
 
     if (c.tipo === 'xadrez') {
       ctx.save();
@@ -60,7 +61,8 @@ const Angler = (() => {
     }
   }
 
-  function drawBeard(ctx, f, b) {
+  function drawBeard(ctx, f, b, t) {
+    if (Extras.beard(ctx, f, b, t)) return;
     ctx.fillStyle = f.cor;
     if (f.tipo === 'curta' || f.tipo === 'longa') {
       const drop = f.tipo === 'longa' ? 17 : 0;
@@ -81,8 +83,8 @@ const Angler = (() => {
     }
   }
 
-  function drawHat(ctx, h, hair, b) {
-    if (h.tipo === 'nenhum' || h.tipo === 'coroa') {
+  function drawHat(ctx, h, hair, b, t) {
+    if (h.tipo === 'nenhum' || h.tipo === 'coroa' || h.cabelo) {
       ctx.fillStyle = hair;
       ctx.beginPath();
       ctx.arc(5, -65 + b, 11, Math.PI * 0.86, Math.PI * 1.9);
@@ -90,6 +92,7 @@ const Angler = (() => {
       ctx.closePath();
       ctx.fill();
     }
+    if (Extras.hat(ctx, h, b, t)) return;
     ctx.fillStyle = h.cor;
     if (h.tipo === 'bone') {
       ctx.beginPath();
@@ -186,26 +189,30 @@ const Angler = (() => {
     }
   }
 
-  // look = { vara, chapeu, casaco, calca, barba, pele } com os objetos de ITEMS
+  // look = { vara, chapeu, casaco, calca, barba, rosto, pet, pele } com os objetos de ITEMS
   // devolve a ponta da vara em relação ao quadril
   function draw(ctx, look, t, tension) {
     const b = Math.sin(t * 1.6) * 0.8;
-    const { vara, chapeu, casaco, calca, barba, pele } = look;
+    const { vara, chapeu, casaco, calca, barba, rosto, pele } = look;
     const sleeve = casaco.manga || casaco.cor;
     const sleeveBack = casaco.manga2 || casaco.cor2;
 
     ctx.save();
+    Extras.back(ctx, casaco, b, t);
 
     // perna de trás
     limb(ctx, [[-2, -6], [24, -7], [26, 26]], 10, calca.cor2);
+    Extras.pants(ctx, calca, pele, false, t);
     ctx.fillStyle = Art.shade(calca.bota, -0.2);
     Art.roundRect(ctx, 20, 22, 18, 9, 3);
     ctx.fill();
 
-    drawTorso(ctx, casaco, b);
+    drawTorso(ctx, casaco, b, t);
+    Extras.straps(ctx, calca, b);
 
     // perna da frente
     limb(ctx, [[0, -4], [30, -5], [35, 26]], 11, calca.cor);
+    Extras.pants(ctx, calca, pele, true, t);
     ctx.fillStyle = calca.bota;
     Art.roundRect(ctx, 28, 22, 20, 10, 3);
     ctx.fill();
@@ -257,7 +264,7 @@ const Angler = (() => {
     ctx.lineTo(15, -58 + b);
     ctx.fill();
 
-    drawBeard(ctx, barba, b);
+    drawBeard(ctx, barba, b, t);
 
     // olho e orelha
     ctx.fillStyle = '#1d1712';
@@ -269,7 +276,8 @@ const Angler = (() => {
     ctx.ellipse(1, -62 + b, 2.5, 3.5, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    drawHat(ctx, chapeu, barba.cor, b);
+    if (rosto) Extras.face(ctx, rosto, b, t);
+    drawHat(ctx, chapeu, barba.cor, b, t);
 
     // braço da frente segurando a vara
     limb(ctx, [[4, -42 + b], [22, -24], [42, -33]], 8.5, sleeve);

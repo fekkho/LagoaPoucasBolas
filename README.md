@@ -18,9 +18,12 @@ Um jogo de pesca para o navegador, no computador e no celular.
 
 Você tem **2 minutos** e **3 iscas**. Leve o anzol até os peixes, desvie do lixo e vença a briga na barra. Peixes seguidos aumentam o combo, peixes raros dão segundos extras, e tudo o que você pesca vira moeda.
 
-- **14 espécies** em 5 raridades, do Lambari ao lendário **Rei Bolota**
+- **3 cenários:** lagoa, rio de corredeira e mar aberto
+- **42 espécies** em 5 raridades, cada uma com seu jeito de brigar
+- **Níveis:** todo peixe dá XP, e cada nível novo paga um prêmio em moedas
 - **Álbum** com a quantidade e o maior exemplar de cada peixe
-- **Loja** com 5 varas e 29 opções de visual
+- **Loja** com 5 varas e 97 opções de visual: chapéus, roupas, barbas, acessórios e companheiros de pesca
+- **Códigos de resgate** que liberam itens exclusivos
 - **Rankings** da semana, geral e pessoal
 - **Login com Discord**, com o progresso salvo na conta
 
@@ -38,17 +41,27 @@ Você tem **2 minutos** e **3 iscas**. Leve o anzol até os peixes, desvie do li
 4. A cada 5 peixes seguidos, você recupera uma isca.
 5. Quase não deixou o peixe sair da zona? É **perfeito**, e os pontos valem x1,5.
 
+## Cenários
+
+<img src="imagens/print-cenarios.png" width="800" alt="Os três cenários: lagoa, rio de corredeira e mar aberto">
+
+| Cenário | Para liberar | Pontos | Moedas | XP |
+|---|---|---:|---:|---:|
+| Lagoa | – | x1 | x1 | x1 |
+| Rio de corredeira | Nível 8 e todas as espécies da lagoa | x1,2 | x1,5 | x1,5 |
+| Mar aberto | Nível 16 e todas as espécies do rio | x1,4 | x2 | x2 |
+
 ## Raridades
 
-| Raridade | Pontos | Moedas | Tempo extra |
-|---|---:|---:|---:|
-| Comum | 10 | 3 | – |
-| Incomum | 25 | 8 | – |
-| Raro | 60 | 20 | +3 s |
-| Épico | 150 | 50 | +5 s |
-| Lendário | 500 | 200 | +8 s |
+| Raridade | Pontos | Moedas | XP | Tempo extra |
+|---|---:|---:|---:|---:|
+| Comum | 10 | 3 | 5 | – |
+| Incomum | 25 | 8 | 10 | – |
+| Raro | 60 | 20 | 25 | +3 s |
+| Épico | 150 | 50 | 60 | +5 s |
+| Lendário | 500 | 200 | 200 | +8 s |
 
-Valores base: peixes maiores rendem até 50% a mais.
+Valores base, na lagoa. Peixes maiores rendem até 50% a mais em pontos e moedas.
 
 ## Varas
 
@@ -95,12 +108,13 @@ Depois abra <http://localhost:5510>. O login só funciona se esse endereço esti
 
 | Arquivo | O que tem |
 |---|---|
-| `js/data.js` | Peixes, raridades e lixos |
+| `js/data.js` | Cenários, níveis, peixes, raridades e lixos |
 | `js/items.js` | Varas e roupas da loja |
 | `js/game.js` | Partida, pontuação e controles |
 | `js/catch.js` | Barra de pesca |
-| `js/art.js`, `js/angler.js` | Desenho do cenário, dos peixes e do pescador |
-| `js/ui.js` | Menu, loja, álbum, ranking e resultado |
+| `js/art.js`, `js/mundos.js` | Desenho dos cenários e dos peixes |
+| `js/angler.js`, `js/extras.js` | Desenho do pescador, das roupas e dos companheiros |
+| `js/ui.js` | Menu, cenários, loja, álbum, ranking, resultado e painel |
 | `js/save.js`, `js/cloud.js` | Progresso, login e comunicação com o banco |
 | `supabase/lagoa.sql` | Tabelas e regras do banco |
 
