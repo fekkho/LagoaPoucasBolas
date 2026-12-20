@@ -23,8 +23,9 @@ const Angler = (() => {
     ctx.closePath();
   }
 
-  function drawTorso(ctx, c, b, t) {
-    torsoPath(ctx, b);
+  function drawTorso(ctx, c, b, t, pele, fem) {
+    const forma = fem ? Fem.torsoPath : torsoPath;
+    forma(ctx, b);
     ctx.fillStyle = c.cor;
     ctx.fill();
     Extras.coat(ctx, c, b, t);
@@ -38,12 +39,18 @@ const Angler = (() => {
       ctx.restore();
     }
 
-    ctx.strokeStyle = 'rgba(0,0,0,0.25)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(10, -2);
-    ctx.quadraticCurveTo(15, -22, 10, -40 + b);
-    ctx.stroke();
+    if (!fem) {
+      ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(10, -2);
+      ctx.quadraticCurveTo(15, -22, 10, -40 + b);
+      ctx.stroke();
+    }
+
+    // na pescadora os bolsos e o cinto seguem a cintura
+    ctx.save();
+    if (fem && c.tipo !== 'capa') { forma(ctx, b); ctx.clip(); }
 
     ctx.fillStyle = c.cor2;
     if (c.tipo === 'colete') {
@@ -57,8 +64,11 @@ const Angler = (() => {
       ctx.fill();
       ctx.fillRect(-16, -3, 28, 4);
     } else if (c.tipo === 'liso') {
-      ctx.fillRect(-12, -22, 10, 8);
+      if (fem) ctx.fillRect(-9, -11, 9, 7);
+      else ctx.fillRect(-12, -22, 10, 8);
     }
+    if (fem) { forma(ctx, b); ctx.clip(); Fem.coat(ctx, c, pele, b); }
+    ctx.restore();
   }
 
   function drawBeard(ctx, f, b, t) {
@@ -84,7 +94,7 @@ const Angler = (() => {
   }
 
   function drawHat(ctx, h, hair, b, t) {
-    if (h.tipo === 'nenhum' || h.tipo === 'coroa' || h.cabelo) {
+    if (hair && (h.tipo === 'nenhum' || h.tipo === 'coroa' || h.cabelo)) {
       ctx.fillStyle = hair;
       ctx.beginPath();
       ctx.arc(5, -65 + b, 11, Math.PI * 0.86, Math.PI * 1.9);
@@ -189,11 +199,12 @@ const Angler = (() => {
     }
   }
 
-  // look = { vara, chapeu, casaco, calca, barba, rosto, pet, pele } com os objetos de ITEMS
+  // look = { corpo, vara, chapeu, casaco, calca, barba, rosto, pet, pele } com os objetos de ITEMS
   // devolve a ponta da vara em relação ao quadril
   function draw(ctx, look, t, tension) {
     const b = Math.sin(t * 1.6) * 0.8;
     const { vara, chapeu, casaco, calca, barba, rosto, pele } = look;
+    const fem = look.corpo.id === 'corpo_f', saia = calca.tipo === 'saia';
     const sleeve = casaco.manga || casaco.cor;
     const sleeveBack = casaco.manga2 || casaco.cor2;
 
@@ -201,26 +212,37 @@ const Angler = (() => {
     Extras.back(ctx, casaco, b, t);
 
     // perna de trás
-    limb(ctx, [[-2, -6], [24, -7], [26, 26]], 10, calca.cor2);
-    Extras.pants(ctx, calca, pele, false, t);
+    limb(ctx, [[-2, -6], [24, -7], [26, 26]], fem ? 8 : 10, saia ? (calca.meia || pele.cor2) : calca.cor2);
+    Extras.pants(ctx, calca, pele, false, t, fem ? 8 : 10);
     ctx.fillStyle = Art.shade(calca.bota, -0.2);
-    Art.roundRect(ctx, 20, 22, 18, 9, 3);
-    ctx.fill();
+    if (fem) Fem.bota(ctx, Art.shade(calca.bota, -0.2), 21);
+    else {
+      Art.roundRect(ctx, 20, 22, 18, 9, 3);
+      ctx.fill();
+    }
 
-    drawTorso(ctx, casaco, b, t);
+    drawTorso(ctx, casaco, b, t, pele, fem);
+    ctx.save();
+    if (fem) { Fem.torsoPath(ctx, b); ctx.clip(); }
     Extras.straps(ctx, calca, b);
+    ctx.restore();
 
     // perna da frente
-    limb(ctx, [[0, -4], [30, -5], [35, 26]], 11, calca.cor);
-    Extras.pants(ctx, calca, pele, true, t);
-    ctx.fillStyle = calca.bota;
-    Art.roundRect(ctx, 28, 22, 20, 10, 3);
-    ctx.fill();
-    ctx.fillStyle = Art.shade(calca.bota, -0.45);
-    ctx.fillRect(28, 29, 20, 3);
+    limb(ctx, [[0, -4], [30, -5], [35, 26]], fem ? 9 : 11, saia ? (calca.meia || pele.cor) : calca.cor);
+    Extras.pants(ctx, calca, pele, true, t, fem ? 9 : 11);
+    if (fem) {
+      Fem.bota(ctx, calca.bota, 30);
+      if (saia) Fem.saia(ctx, calca);
+    } else {
+      ctx.fillStyle = calca.bota;
+      Art.roundRect(ctx, 28, 22, 20, 10, 3);
+      ctx.fill();
+      ctx.fillStyle = Art.shade(calca.bota, -0.45);
+      ctx.fillRect(28, 29, 20, 3);
+    }
 
     // braço de trás (molinete)
-    limb(ctx, [[2, -42 + b], [16, -24], [24, -16]], 8, sleeveBack);
+    limb(ctx, [[2, -42 + b], [16, -24], [24, -16]], fem ? 6.5 : 8, sleeveBack);
 
     // vara
     const tipX = 150, tipY = -128 + tension * 30;
@@ -253,18 +275,21 @@ const Angler = (() => {
     ctx.fill();
 
     // pescoço, cabeça e nariz
+    const coberta = chapeu.tipo === 'escafandro'; // o capacete esconde o cabelo
+    if (fem && !coberta) Fem.hairBack(ctx, barba, b, t);
     ctx.fillStyle = pele.cor;
-    ctx.fillRect(1, -54 + b, 8, 8);
+    ctx.fillRect(fem ? 2 : 1, -54 + b, fem ? 6 : 8, 8);
     ctx.beginPath();
-    ctx.ellipse(6, -62 + b, 10, 11, 0.1, 0, Math.PI * 2);
+    ctx.ellipse(6, -62 + b, fem ? 9.5 : 10, fem ? 10.5 : 11, 0.1, 0, Math.PI * 2);
     ctx.fill();
     ctx.beginPath();
     ctx.moveTo(15, -64 + b);
-    ctx.lineTo(19, -59 + b);
+    ctx.lineTo(fem ? 17.8 : 19, (fem ? -60 : -59) + b);
     ctx.lineTo(15, -58 + b);
     ctx.fill();
 
-    drawBeard(ctx, barba, b, t);
+    if (fem) Fem.face(ctx, pele, b);
+    else drawBeard(ctx, barba, b, t);
 
     // olho e orelha
     ctx.fillStyle = '#1d1712';
@@ -276,14 +301,20 @@ const Angler = (() => {
     ctx.ellipse(1, -62 + b, 2.5, 3.5, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    if (rosto) Extras.face(ctx, rosto, b, t);
-    drawHat(ctx, chapeu, barba.cor, b, t);
+    if (fem) {
+      // a máscara inteira fica por cima do cabelo; óculos, por baixo
+      if (!coberta) Fem.hairFront(ctx, barba, b, t, chapeu.tipo !== 'nenhum' && !chapeu.cabelo);
+      if (!coberta && barba.tipo !== 'chanel') Fem.brinco(ctx, b);
+    }
+    Extras.face(ctx, rosto, b, t);
+    drawHat(ctx, chapeu, fem ? null : barba.cor, b, t);
+    if (fem) Fem.enfeite(ctx, chapeu, b);
 
     // braço da frente segurando a vara
-    limb(ctx, [[4, -42 + b], [22, -24], [42, -33]], 8.5, sleeve);
+    limb(ctx, [[4, -42 + b], [22, -24], [42, -33]], fem ? 7 : 8.5, sleeve);
     ctx.fillStyle = pele.cor;
     ctx.beginPath();
-    ctx.arc(43, -33, 4, 0, Math.PI * 2);
+    ctx.arc(43, -33, fem ? 3.4 : 4, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.restore();

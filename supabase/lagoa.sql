@@ -20,7 +20,8 @@ create table if not exists public.lagoa_cenarios (
   xp     numeric not null
 );
 insert into public.lagoa_cenarios (id, ordem, nivel, pontos, moedas, xp) values
-  ('lagoa', 1, 1, 1, 1, 1), ('rio', 2, 8, 1.2, 1.5, 1.5), ('mar', 3, 16, 1.4, 2, 2)
+  ('lagoa', 1, 1, 1, 1, 1), ('rio', 2, 8, 1.2, 1.5, 1.5), ('mar', 3, 16, 1.4, 2, 2),
+  ('termas', 4, 22, 1.6, 2.5, 2.5), ('gelo', 5, 28, 1.8, 3, 3), ('abismo', 6, 34, 2, 3.5, 3.5)
 on conflict (id) do update set ordem = excluded.ordem, nivel = excluded.nivel, pontos = excluded.pontos,
   moedas = excluded.moedas, xp = excluded.xp;
 
@@ -53,7 +54,21 @@ from (values
   ('pargo', 'mar', 'comum', 25, 60), ('palhaco', 'mar', 'comum', 6, 14), ('robalo', 'mar', 'incomum', 40, 100),
   ('garoupa', 'mar', 'incomum', 40, 110), ('lula', 'mar', 'incomum', 20, 60), ('douradomar', 'mar', 'raro', 60, 150),
   ('barracuda', 'mar', 'raro', 60, 160), ('moreia', 'mar', 'raro', 60, 150), ('raia', 'mar', 'raro', 60, 180),
-  ('marlim', 'mar', 'epico', 180, 400), ('tubarao', 'mar', 'epico', 180, 380), ('kraken', 'mar', 'lendario', 400, 1200)
+  ('marlim', 'mar', 'epico', 180, 400), ('tubarao', 'mar', 'epico', 180, 380), ('kraken', 'mar', 'lendario', 400, 1200),
+  ('guaru', 'termas', 'comum', 3, 8), ('acarabrasa', 'termas', 'comum', 10, 24), ('mucum', 'termas', 'comum', 30, 80),
+  ('cascudocinza', 'termas', 'comum', 15, 45), ('peixedoutor', 'termas', 'incomum', 6, 14), ('baiacupimenta', 'termas', 'incomum', 12, 30),
+  ('bagrefumaca', 'termas', 'incomum', 40, 100), ('carpamagma', 'termas', 'raro', 40, 90), ('peixeopala', 'termas', 'raro', 20, 45),
+  ('raiabrasa', 'termas', 'raro', 50, 130), ('lucioenxofre', 'termas', 'raro', 50, 120), ('salamandra', 'termas', 'epico', 80, 180),
+  ('obsidiana', 'termas', 'epico', 150, 320), ('fenix', 'termas', 'lendario', 90, 200), ('percagelo', 'gelo', 'comum', 12, 35),
+  ('capelim', 'gelo', 'comum', 10, 22), ('coregono', 'gelo', 'comum', 25, 55), ('lota', 'gelo', 'comum', 30, 80),
+  ('trutaartica', 'gelo', 'incomum', 30, 75), ('peixegelo', 'gelo', 'incomum', 25, 60), ('linguado', 'gelo', 'incomum', 30, 90),
+  ('salmaorei', 'gelo', 'raro', 60, 140), ('lucionorte', 'gelo', 'raro', 60, 140), ('esturjao', 'gelo', 'raro', 100, 250),
+  ('lulageada', 'gelo', 'raro', 40, 110), ('narval', 'gelo', 'epico', 250, 480), ('tubaraogroenlandia', 'gelo', 'epico', 250, 600),
+  ('fenrir', 'gelo', 'lendario', 500, 1500), ('peixelanterna', 'abismo', 'comum', 5, 15), ('peixemachado', 'abismo', 'comum', 4, 12),
+  ('granadeiro', 'abismo', 'comum', 40, 100), ('camaleaoabissal', 'abismo', 'comum', 15, 35), ('peixevibora', 'abismo', 'incomum', 15, 35),
+  ('enguiapelicano', 'abismo', 'incomum', 40, 80), ('polvodumbo', 'abismo', 'incomum', 20, 60), ('tamboril', 'abismo', 'raro', 40, 100),
+  ('dragaonegro', 'abismo', 'raro', 20, 50), ('quimera', 'abismo', 'raro', 60, 150), ('lulavampira', 'abismo', 'raro', 15, 40),
+  ('tubaraoduende', 'abismo', 'epico', 250, 400), ('lulacolossal', 'abismo', 'epico', 600, 1300), ('guardiao', 'abismo', 'lendario', 800, 2000)
 ) as e (id, cenario, raridade, min_cm, max_cm)
 join (values
   ('comum', 10, 3, 5, 0.50, 0), ('incomum', 25, 8, 10, 0.40, 0), ('raro', 60, 20, 25, 0.32, 3),
@@ -105,7 +120,8 @@ insert into public.lagoa_itens (id, slot, preco, puxada, exclusivo) values
   ('pet_pinguim', 'pet', 4000, 1, false), ('pet_capivara', 'pet', 5000, 1, false), ('pet_lontra', 'pet', 7500, 1, false),
   ('pet_dragao', 'pet', 30000, 1, false), ('pele_1', 'pele', 0, 1, false), ('pele_2', 'pele', 0, 1, false),
   ('pele_3', 'pele', 0, 1, false), ('pele_4', 'pele', 0, 1, false), ('pele_5', 'pele', 0, 1, false),
-  ('pele_zumbi', 'pele', 3000, 1, false), ('pele_alien', 'pele', 6000, 1, false), ('pele_ouro', 'pele', 25000, 1, false)
+  ('pele_zumbi', 'pele', 3000, 1, false), ('pele_alien', 'pele', 6000, 1, false), ('pele_ouro', 'pele', 25000, 1, false),
+  ('corpo_m', 'corpo', 0, 1, false), ('corpo_f', 'corpo', 0, 1, false)
 on conflict (id) do update set slot = excluded.slot, preco = excluded.preco, puxada = excluded.puxada, exclusivo = excluded.exclusivo;
 
 -- Códigos de resgate. Aqui fica só a impressão digital (sha256) de cada um, para ninguém

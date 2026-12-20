@@ -18,6 +18,10 @@ const SLOTS = [
 ];
 
 const ITEMS = [
+  // personagem (grátis, trocado pelos botões da loja; os desenhos da pescadora estão em feminino.js)
+  { id: 'corpo_m', slot: 'corpo', nome: 'Pescador',  preco: 0 },
+  { id: 'corpo_f', slot: 'corpo', nome: 'Pescadora', preco: 0 },
+
   // varas
   { id: 'vara_bambu', slot: 'vara', nome: 'Vara de bambu', preco: 0, desc: 'Simples e honesta. Foi do seu avô.',
     zona: 1, puxada: 1, fuga: 1, sorte: 1, cor: '#8a6f42', cabo: '#4a3826' },
@@ -146,6 +150,7 @@ const ITEMS = [
 const ITEM_BY_ID = Object.fromEntries(ITEMS.map(i => [i.id, i]));
 
 const DEFAULT_LOOK = {
+  corpo: 'corpo_m',
   vara: 'vara_bambu', chapeu: 'chapeu_bone', casaco: 'casaco_oliva',
   calca: 'calca_jeans', barba: 'barba_curta', pele: 'pele_2', rosto: 'rosto_nenhum', pet: 'pet_nenhum',
 };

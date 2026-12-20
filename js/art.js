@@ -66,14 +66,65 @@ const Art = (() => {
     ctx.closePath();
   }
 
-  // opt.silhouette: cor única (peixes ainda não descobertos / ícone do minigame)
+  // Na partida cada peixe vem de um quadro já pintado: redesenhar escama por escama a cada
+  // quadro era o que mais gastava. Os quadros de cada espécie são pintados na primeira vez que aparecem.
+  const atlas = new Map();
+  const RITMO = { enguia: 5, lula: 4, raia: 3.2, polvo: 4 }; // velocidade do nado de quem ondula
+  function fishSheet(sp, res) {
+    let a = atlas.get(sp.id);
+    if (a && a.res === res) return a;
+    const L = sp.len, ry = (L * sp.h) / 2, ex = sp.extras, s = Math.min(res * 1.1, 2.4);
+    const glow = ex.includes('glow') || ex.includes('aura');
+    const pad = glow ? 30 / s : 4, longo = sp.forma === 'raia' || ex.includes('bico');
+    const alto = { tubarao: 1.95, tamboril: 1.45 }[sp.forma] || (ex.includes('vela') ? 2.2 : 1.6);
+    const hw = L * (longo ? 0.92 : 0.68) + pad, hh = Math.max(ry * alto + (sp.forma === 'tamboril' ? L * 0.1 : 0), L * 0.38 * (sp.forma ? 0 : 1)) + pad;
+    const n = Gfx.poses * (RITMO[sp.forma] && Gfx.poses < 32 ? 1.5 : 1), cols = 4;
+    const cw = Math.ceil(hw * 2 * s), ch = Math.ceil(hh * 2 * s);
+    const c = document.createElement('canvas');
+    c.width = cw * cols;
+    c.height = ch * Math.ceil(n / cols);
+    a = { c, g: c.getContext('2d'), res, s, n, cols, cw, ch, done: new Array(n).fill(false) };
+    atlas.set(sp.id, a);
+    return a;
+  }
+
+  // opt.res = resolução da tela: usa os quadros prontos. Sem ela (álbum, loja), desenha na hora, com nitidez total.
   function drawFish(ctx, sp, x, y, scale, dir, t, opt = {}) {
+    if (!opt.res || opt.silhouette) { paintFish(ctx, sp, x, y, scale, dir, t, opt); return; }
+    const a = fishSheet(sp, opt.res), vel = RITMO[sp.forma] || 8, TAU = Math.PI * 2;
+    const giro = ((t * vel * (opt.wiggle || 8)) / 8 / TAU) % 1;
+    const f = Math.min(a.n - 1, Math.floor(giro * a.n));
+    const sx = (f % a.cols) * a.cw, sy = Math.floor(f / a.cols) * a.ch;
+    if (!a.done[f]) {
+      a.done[f] = true;
+      const g = a.g;
+      g.save();
+      g.beginPath();
+      g.rect(sx, sy, a.cw, a.ch);
+      g.clip();
+      g.translate(sx + a.cw / 2, sy + a.ch / 2);
+      g.scale(a.s, a.s);
+      paintFish(g, sp, 0, 0, 1, 1, (f / a.n) * (TAU / vel), { wig: Math.sin((f / a.n) * TAU), semBrilho: true });
+      g.restore();
+    }
+    const w = a.cw / a.s, h = a.ch / a.s;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(dir * scale, scale);
+    ctx.drawImage(a.c, sx, sy, a.cw, a.ch, -w / 2, -h / 2, w, h);
+    drawShine(ctx, sp.extras, sp.len, (sp.len * sp.h) / 2, t);
+    ctx.restore();
+  }
+
+  // opt.silhouette: cor única (peixes ainda não descobertos / ícone do minigame)
+  function paintFish(ctx, sp, x, y, scale, dir, t, opt = {}) {
+
     const sil = opt.silhouette || null;
     const L = sp.len, ry = (sp.len * sp.h) / 2;
     const c = sp.cores;
     const ex = sp.extras;
     const round = ex.includes('puffer');
-    const wig = Math.sin(t * (opt.wiggle || 8));
+    const wig = opt.wig !== undefined ? opt.wig : Math.sin(t * (opt.wiggle || 8));
     const lw = 1.2 / scale;
 
     const finFill = sil || rgba(c.fin, 0.78);
@@ -88,13 +139,13 @@ const Art = (() => {
     ctx.lineWidth = lw;
 
     if (!sil && (ex.includes('glow') || ex.includes('aura'))) {
-      ctx.shadowColor = ex.includes('aura') ? 'rgba(255,205,110,0.85)' : 'rgba(185,210,255,0.85)';
+      ctx.shadowColor = sp.brilho ? rgba(sp.brilho, 0.85) : ex.includes('aura') ? 'rgba(255,205,110,0.85)' : 'rgba(185,210,255,0.85)';
       ctx.shadowBlur = 26;
     }
 
     if (sp.forma) {
       Mundos.FORMAS[sp.forma](ctx, sp, L, ry, t, sil, lw, wig);
-      if (!sil) drawShine(ctx, ex, L, ry, t);
+      if (!sil && !opt.semBrilho) drawShine(ctx, ex, L, ry, t);
       ctx.restore();
       return;
     }
@@ -328,7 +379,7 @@ const Art = (() => {
         ctx.stroke();
       }
 
-      drawShine(ctx, ex, L, ry, t);
+      if (!opt.semBrilho) drawShine(ctx, ex, L, ry, t);
     }
     ctx.restore();
   }
@@ -357,6 +408,27 @@ const Art = (() => {
         ctx.quadraticCurveTo(sx - 0.02 * L, 0, sx + 0.01 * L, ry);
         ctx.lineTo(sx + 0.05 * L, ry);
         ctx.quadraticCurveTo(sx + 0.02 * L, 0, sx + 0.045 * L, -ry);
+        ctx.fill();
+      }
+    } else if (sp.pattern === 'rachas') {
+      // rachaduras acesas
+      ctx.strokeStyle = a;
+      ctx.lineWidth = lw * 1.5;
+      for (let i = 0; i < 8; i++) {
+        let x = (hash(i + 2) * 0.62 - 0.36) * L, y = (hash(i + 14) * 1.5 - 0.8) * ry;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        for (let k = 0; k < 3; k++) ctx.lineTo(x += (hash(i * 3 + k) - 0.2) * L * 0.07, y += (hash(i * 5 + k) - 0.5) * ry * 0.5);
+        ctx.stroke();
+      }
+    } else if (sp.pattern === 'luzes') {
+      // fileira de pontos de luz na barriga
+      for (let i = 0; i < 11; i++) {
+        const x = (0.36 - i * 0.065) * L;
+        ctx.fillStyle = a;
+        ctx.beginPath();
+        ctx.arc(x, ry * (0.42 + 0.14 * Math.sin(i * 0.5)), Math.max(0.9, ry * 0.075), 0, Math.PI * 2);
+        ctx.arc(x - 0.02 * L, ry * 0.1, Math.max(0.6, ry * 0.04), 0, Math.PI * 2);
         ctx.fill();
       }
     } else if (sp.pattern === 'bands') {
@@ -713,7 +785,50 @@ const Art = (() => {
     return c;
   }
 
-  function invalidate() { bgKey = ''; }
+  function invalidate() { bgKey = ''; atlas.clear(); }
+
+  // Cenário e personagem mudam devagar: são pintados à parte, menos vezes por segundo, e só copiados a cada quadro.
+  function layer() {
+    const c = document.createElement('canvas');
+    return { c, g: c.getContext('2d'), key: '', t: -9 };
+  }
+  const cena = layer(), gente = layer();
+  function refresh(l, w, h, key, t, fps) {
+    if (l.c.width !== w || l.c.height !== h) { l.c.width = w; l.c.height = h; l.key = ''; }
+    if (l.key === key && t >= l.t && t - l.t < 1 / fps - 0.004) return false;
+    l.key = key;
+    l.t = t;
+    return true;
+  }
+  // retrato de um cenário (loja de cenários, ranking), sem mexer no fundo que está na tela
+  function drawThumb(...a) {
+    const antes = [bgCache, bgKey];
+    drawBackground(...a);
+    [bgCache, bgKey] = antes;
+  }
+  let cenaAntes = '';
+  function drawScene(ctx, W, H, waterY, sandY, t, res, cenario) {
+    if (cenario !== cenaAntes) { cenaAntes = cenario; atlas.clear(); } // outro cenário, outros peixes
+    if (refresh(cena, Math.ceil(W * res), Math.ceil(H * res), `${W}|${H}|${res}|${cenario}`, t, Gfx.cenaFps)) {
+      cena.g.setTransform(res, 0, 0, res, 0, 0);
+      drawBackground(cena.g, W, H, waterY, sandY, t, res, cenario);
+    }
+    ctx.drawImage(cena.c, 0, 0, cena.c.width / res, cena.c.height / res);
+  }
+  let pontaVara = null, lookAntes = null;
+  function drawPlayer(ctx, waterY, t, tension, look, cenario, res) {
+    const w = 400, y0 = waterY - 180, h = 300, pulo = t - Extras.hop < 0.55;
+    if (look !== lookAntes || pulo) { gente.key = ''; lookAntes = look; }
+    if (refresh(gente, Math.ceil(w * res), Math.ceil(h * res), `${waterY}|${res}|${cenario}|${tension}`, t, Gfx.genteFps)) {
+      const g = gente.g;
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.clearRect(0, 0, gente.c.width, gente.c.height);
+      g.setTransform(res, 0, 0, res, 0, -y0 * res);
+      pontaVara = drawDockAndPlayer(g, waterY, t, tension, look, cenario);
+    }
+    ctx.drawImage(gente.c, 0, y0, gente.c.width / res, gente.c.height / res);
+    return pontaVara;
+  }
 
   function drawClouds(ctx, W, waterY, t) {
     for (let i = 0; i < Math.ceil(W / 300); i++) {
@@ -738,9 +853,10 @@ const Art = (() => {
     if (key !== bgKey) {
       bgCache = buildBackground(W, H, waterY, sandY, res, mundo);
       bgKey = key;
+
     }
     ctx.drawImage(bgCache, 0, 0, W, H);
-    drawClouds(ctx, W, waterY, t);
+    if (!mundo || !mundo.semNuvens) drawClouds(ctx, W, waterY, t);
     if (mundo) { mundo.live(ctx, W, H, waterY, sandY, t); return; }
 
     // reflexo do sol na superfície
@@ -753,7 +869,7 @@ const Art = (() => {
     }
 
     // feixes de luz
-    for (let i = 0; i < Math.ceil(W / 190); i++) {
+    for (let i = 0; !Gfx.simples && i < Math.ceil(W / 190); i++) {
       const bx = 160 + i * 190 + Math.sin(t * 0.3 + i) * 30;
       const a = 0.035 + 0.02 * Math.sin(t * 0.7 + i * 1.7);
       const lg = ctx.createLinearGradient(0, waterY, 0, sandY);
@@ -846,9 +962,10 @@ const Art = (() => {
 
   // ---------- PÍER E PESCADOR ----------
   function drawDockAndPlayer(ctx, waterY, t, tension, look, cenario) {
-    // no mar o píer dá lugar a um barco, que balança com as ondas
-    const dockY = waterY - 20 + (cenario === 'mar' ? Math.sin(t * 1.1) * 2 : 0);
-    if (cenario === 'mar') Mundos.boat(ctx, waterY, t, dockY);
+    // alguns cenários trocam o píer por barco, pedra ou gelo; o barco balança com as ondas
+    const mundo = Mundos[cenario] || {};
+    const dockY = waterY - 20 + (mundo.bob ? Math.sin(t * 1.1) * 2 : 0);
+    if (mundo.platform) mundo.platform(ctx, waterY, t, dockY);
     else drawDock(ctx, waterY, dockY);
     drawGear(ctx, dockY);
 
@@ -947,7 +1064,7 @@ const Art = (() => {
   }
 
   return {
-    drawFish, drawTrash, drawHook, drawBackground, drawDepthFog, drawDockAndPlayer,
+    drawFish, drawTrash, drawHook, drawThumb, drawScene, drawDepthFog, drawPlayer,
     roundRect, star, shade, rgba, invalidate,
   };
 })();

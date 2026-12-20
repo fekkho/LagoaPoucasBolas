@@ -7,6 +7,8 @@ const TOUCH_GAIN = 1.4; // quanto o anzol anda em relação ao dedo
 let W = 960, H = 600;
 let WATER_Y = 180, SAND_Y = 570;
 let VIEW_SCALE = 1, DPR = 1;
+let qualidade = 1; // no modo automático, cai sozinha se o aparelho não der conta
+let redraw = true; // a tela parada precisa de um desenho novo
 
 const ROUND_TIME = 120;
 const START_BAITS = 3;
@@ -15,7 +17,8 @@ const COMBO_BAIT = 5; // a cada 5 peixes seguidos, recupera uma isca
 const FONT = '"Barlow Condensed", "Barlow", system-ui, sans-serif';
 
 const canvas = document.getElementById('game');
-const ctx = canvas.getContext('2d');
+const TELA = canvas.getContext('2d', { alpha: false });
+let ctx = TELA;
 
 let state = 'menu'; // menu | play | catch | paused | over
 let t = 0;
@@ -29,6 +32,7 @@ let endDelay = -1;
 let catchGame = null;
 let hooked = null;
 let run = null;
+let crumbs = []; // comida jogada na água, no menu
 let rodTipNow = { x: 360, y: 40 };
 
 const hook = { x: 520, y: 320, bait: true, cooldown: 0 };
@@ -52,7 +56,9 @@ function resize() {
   W = w;
   H = h;
   VIEW_SCALE = s;
-  DPR = Math.min(window.devicePixelRatio || 1, 2.5);
+  const [dprMax, pixelsMax] = Gfx.limite;
+  DPR = Math.min(window.devicePixelRatio || 1, dprMax, Math.sqrt(pixelsMax / (vw * vh))) * qualidade;
+  redraw = true;
   canvas.width = Math.round(vw * DPR);
   canvas.height = Math.round(vh * DPR);
   canvas.style.width = vw + 'px';
@@ -73,6 +79,8 @@ function resize() {
   Art.invalidate();
 }
 window.addEventListener('resize', resize);
+// mudou alguma opção gráfica
+function applyGfx() { qualidade = 1; ritmo.n = ritmo.soma = 0; resize(); }
 
 // ---------- SPAWN ----------
 function pickSpecies() {
@@ -139,6 +147,7 @@ function startRound() {
   // só joga quem entrou com o Discord
   if (!Cloud.logged) { Cloud.login(); return; }
   if (Cloud.maint && !Cloud.admin) { UI.showMenu(); UI.notice(`Jogo em manutenção. ${Cloud.maint}`); return; }
+  if (!Save.unlocked(Save.cenario)) { UI.showMenu(); return; }
   Sfx.init();
   UI.hideAll();
   entities = entities.filter(e => e.x > 0 && e.x < W && !e.hit && !e.fleeing);
@@ -155,8 +164,12 @@ function startRound() {
 }
 
 // troca o cenário do fundo e põe os peixes dele na água
+// (no menu dá para espiar cenários bloqueados, mas só os liberados ficam guardados)
 function enterScene(id) {
-  Save.setScene(id);
+  if (Save.unlocked(id)) Save.setScene(id);
+  else Save.cenario = id;
+  crumbs = [];
+  redraw = true;
   entities = [];
   hooked = null;
   for (let i = 0; i < Math.round(7 * W / 960); i++) {
@@ -312,6 +325,39 @@ function onTrash(e) {
   }
 }
 
+// ---------- MENU VIVO ----------
+// tocar na água joga comida: os peixes por perto correm atrás
+function feed(x, y) {
+  if (y < WATER_Y - 4) return;
+  for (let i = 0; i < 4; i++) crumbs.push({ x: x + rand(-16, 16), y: Math.max(WATER_Y + 4, y) + rand(-6, 6), life: rand(6, 8) });
+  if (crumbs.length > 24) crumbs.splice(0, crumbs.length - 24);
+  addSplash(x, Math.max(WATER_Y, y), 'rgba(230,245,245,0.7)', 7);
+  Sfx.drop();
+}
+function chaseCrumb(e, dt) {
+  let best = null, dist = 380;
+  for (const c of crumbs) {
+    const d = Math.hypot(c.x - e.x, c.y - e.y);
+    if (d < dist) { dist = d; best = c; }
+  }
+  if (!best) return;
+  const dx = best.x - e.x, dy = best.y - e.y;
+  if (Math.abs(dx) > 14) e.dir = dx > 0 ? 1 : -1;
+  e.x += e.dir * 70 * dt;
+  e.baseY += Math.sign(dy) * Math.min(Math.abs(dy), 110 * dt);
+  if (dist < Math.max(18, e.sp.len * 0.45 * e.scale)) {
+    crumbs.splice(crumbs.indexOf(best), 1);
+    bubbles.push({ x: best.x, y: best.y, r: 2.6, s: 50 });
+    Sfx.nibble();
+  }
+}
+function tapMenu() {
+  const px = pointer.x - 170, py = pointer.y - (WATER_Y - 24);
+  if (Save.look.pet.id !== 'pet_nenhum' && Math.abs(px) < 28 && py < 6 && py > -60) { Extras.hop = t; Sfx.equip(); return; }
+  if (px > 18 && px < 100 && py < 34 && py > -94) { UI.$('btn-shop').click(); return; }
+  feed(pointer.x, pointer.y);
+}
+
 // ---------- UPDATE ----------
 function update(dt) {
   t += dt;
@@ -334,6 +380,7 @@ function update(dt) {
       e.y = hook.y + (e.sp.len * e.sp.h * e.scale) * 0.15;
       continue;
     }
+    if (state === 'menu' && e.kind === 'fish') chaseCrumb(e, dt);
     if (e.scared > 0) e.scared -= dt;
     e.x += e.dir * (e.scared > 0 ? e.speed + 220 : e.speed) * dt;
     if (e.kind === 'fish') {
@@ -350,6 +397,8 @@ function update(dt) {
   bubbles = bubbles.filter(b => b.y > WATER_Y);
   for (const m of motes) { m.x += Math.sin(t * 0.3 + m.a) * 4 * dt; m.y += Math.cos(t * 0.25 + m.a) * 3 * dt; }
 
+  for (const c of crumbs) { c.y = Math.min(SAND_Y - 4, c.y + 16 * dt); c.life -= dt; }
+  crumbs = crumbs.filter(c => c.life > 0);
   for (const s of splashes) { s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 400 * dt; s.life -= dt; }
   splashes = splashes.filter(s => s.life > 0);
   for (const f of floats) { f.y -= 30 * dt; f.life -= dt; }
@@ -359,6 +408,12 @@ function update(dt) {
     run.time -= dt;
     const sec = Math.ceil(run.time);
     if (sec <= 10 && sec !== run.lastTick && sec > 0) { run.lastTick = sec; Sfx.tick(); }
+  }
+
+  if (state === 'menu') {
+    const k = Math.min(1, dt * 4);
+    hook.x += (Math.max(300, Math.min(W - 30, pointer.x)) - hook.x) * k;
+    hook.y += (Math.max(WATER_Y + 30, Math.min(SAND_Y - 30, pointer.y)) - hook.y) * k;
   }
 
   if (state === 'play') {
@@ -430,7 +485,23 @@ function hudPanel(x, y, w, h) {
   ctx.stroke();
 }
 
+// o placar só é repintado quando algum número muda
+const placar = { c: document.createElement('canvas'), key: '' };
 function drawHUD() {
+  const res = VIEW_SCALE * DPR, w = Math.ceil(W * res), h = Math.ceil(80 * res);
+  const key = [w, run.score, run.catches.length, run.combo, Math.ceil(run.time), Save.data.coins, run.baits, document.fonts && document.fonts.status].join('|');
+  if (key !== placar.key) {
+    placar.key = key;
+    placar.c.width = w; // também limpa
+    placar.c.height = h;
+    ctx = placar.c.getContext('2d');
+    ctx.scale(res, res);
+    paintHUD();
+    ctx = TELA;
+  }
+  ctx.drawImage(placar.c, 0, 0, w / res, h / res);
+}
+function paintHUD() {
   const label = 'rgba(220,228,230,0.65)';
   const compact = W < 700; // celular em pé: tudo em uma linha, sem o saldo de moedas
 
@@ -484,40 +555,45 @@ function drawHUD() {
 }
 
 function draw() {
-  ctx.setTransform(VIEW_SCALE * DPR, 0, 0, VIEW_SCALE * DPR, 0, 0);
-  ctx.clearRect(0, 0, W, H);
-  Art.drawBackground(ctx, W, H, WATER_Y, SAND_Y, t, VIEW_SCALE * DPR, Save.cenario);
+  const res = VIEW_SCALE * DPR;
+  ctx.setTransform(res, 0, 0, res, 0, 0);
+  Art.drawScene(ctx, W, H, WATER_Y, SAND_Y, t, res, Save.cenario);
 
   // partículas em suspensão
   ctx.fillStyle = 'rgba(220,230,210,0.18)';
-  for (const m of motes) {
-    ctx.beginPath();
-    ctx.arc(m.x, m.y, m.s, 0, Math.PI * 2);
-    ctx.fill();
-  }
+  ctx.beginPath();
+  if (!Gfx.simples) for (const m of motes) { ctx.moveTo(m.x + m.s, m.y); ctx.arc(m.x, m.y, m.s, 0, Math.PI * 2); }
+  ctx.fill();
   // bolhas
   ctx.strokeStyle = 'rgba(220,240,240,0.4)';
   ctx.lineWidth = 1;
-  for (const b of bubbles) {
-    ctx.beginPath();
-    ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
-    ctx.stroke();
-  }
+  ctx.beginPath();
+  for (const b of bubbles) { ctx.moveTo(b.x + b.r, b.y); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); }
+  ctx.stroke();
 
   for (const e of entities) {
     if (e.kind === 'fish') {
-      Art.drawFish(ctx, e.sp, e.x, e.y, e.scale, e.dir, t + e.phase, { wiggle: e.hooked ? 25 : e.fleeing || e.scared > 0 ? 18 : 8 });
+      Art.drawFish(ctx, e.sp, e.x, e.y, e.scale, e.dir, t + e.phase, { res, wiggle: e.hooked ? 25 : e.fleeing || e.scared > 0 ? 18 : 8 });
     } else {
       Art.drawTrash(ctx, e.def.id, e.x, e.y, e.scale, e.rot, t);
     }
   }
   Art.drawDepthFog(ctx, W, H, WATER_Y, Save.cenario);
+  const mundo = Mundos[Save.cenario];
+  if (mundo && mundo.over) mundo.over(ctx, W, H, WATER_Y, SAND_Y, t, hook, entities);
+  for (const c of crumbs) {
+    ctx.fillStyle = `rgba(232,200,140,${Math.min(1, c.life)})`;
+    ctx.beginPath();
+    ctx.arc(c.x, c.y, 2.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   const playing = state === 'play' || state === 'catch' || state === 'paused' || (state === 'over' && run);
   const tension = state === 'catch' ? 1 : 0;
-  rodTipNow = Art.drawDockAndPlayer(ctx, WATER_Y, t, tension, Save.look, Save.cenario);
+  rodTipNow = Art.drawPlayer(ctx, WATER_Y, t, tension, Save.look, Save.cenario, res);
 
-  if (playing) {
+  // no menu a linha segue o mouse, sem isca
+  if (playing || (state === 'menu' && UI.current === 'menu' && !pointer.touch)) {
     ctx.strokeStyle = 'rgba(235,235,225,0.7)';
     ctx.lineWidth = 1;
     ctx.beginPath();
@@ -525,7 +601,7 @@ function draw() {
     const sag = state === 'catch' ? 0 : 30;
     ctx.quadraticCurveTo((rodTipNow.x + hook.x) / 2, Math.max(rodTipNow.y, hook.y - 22) + sag * 0.5, hook.x, hook.y - 22);
     ctx.stroke();
-    Art.drawHook(ctx, hook.x, hook.y, hook.bait && hook.cooldown <= 0.3, t);
+    Art.drawHook(ctx, hook.x, hook.y, playing && hook.bait && hook.cooldown <= 0.3, t);
   }
 
   for (const s of splashes) {
@@ -538,6 +614,7 @@ function draw() {
   ctx.globalAlpha = 1;
 
   if (run && state !== 'menu') drawHUD();
+  if (state === 'menu' && UI.locked) { ctx.fillStyle = 'rgba(10,18,23,0.6)'; ctx.fillRect(0, 0, W, H); } // cenário bloqueado
 
   if (state === 'catch' && catchGame) catchGame.draw(ctx, t, W, H);
 
@@ -550,14 +627,36 @@ function draw() {
 
 // ---------- LOOP ----------
 let last = performance.now();
+let lastInput = -1e4; // última vez que mexeram na água
+let relogio = 0; // tempo das prévias da loja, que seguem vivas com o jogo parado
+const ritmo = { n: 0, soma: 0 };
+
+// aparelho sem fôlego: baixa um pouco a resolução em vez de engasgar e esquentar
+function watchSpeed(gap) {
+  if (Gfx.modo !== 'auto' || gap > 200) return; // acima de 200 ms: voltou de outra aba
+  ritmo.n++;
+  ritmo.soma += gap;
+  if (ritmo.n < 150) return;
+  const media = ritmo.soma / ritmo.n;
+  ritmo.n = ritmo.soma = 0;
+  if (media > 24 && qualidade > 0.65) { qualidade *= 0.82; resize(); }
+}
+
 function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000);
-  last = now;
-  update(dt);
-  draw();
-  UI.tick(t);
-  UI.$('btn-pause').classList.toggle('hidden', state !== 'play' && state !== 'catch');
   requestAnimationFrame(frame);
+  const gap = now - last, active = state === 'play' || state === 'catch';
+  // no menu parado bastam 30 quadros por segundo
+  if (gap < Gfx.intervalo(active || now - lastInput < 900)) return;
+  last = now;
+  const dt = Math.min(0.05, gap / 1000);
+  relogio += dt;
+  if (active) watchSpeed(gap);
+  // loja, ranking, álbum, pausa...: a água atrás fica parada
+  if (active || !UI.covers()) { update(dt); draw(); redraw = false; }
+  else if (redraw) { draw(); redraw = false; }
+  UI.tick(relogio);
+  const b = UI.$('btn-pause'), hide = state !== 'play' && state !== 'catch';
+  if (b.classList.contains('hidden') !== hide) b.classList.toggle('hidden', hide);
 }
 
 // ---------- ENTRADA ----------
@@ -579,6 +678,8 @@ function dragHook(e) {
   pointer.lastX = e.clientX;
   pointer.lastY = e.clientY;
 }
+canvas.addEventListener('pointermove', () => { lastInput = performance.now(); });
+canvas.addEventListener('pointerdown', () => { lastInput = performance.now(); });
 canvas.addEventListener('pointermove', e => (e.pointerType === 'touch' ? dragHook(e) : toCanvas(e)));
 canvas.addEventListener('pointerdown', e => {
   pointer.touch = e.pointerType === 'touch';
@@ -587,11 +688,21 @@ canvas.addEventListener('pointerdown', e => {
   pointer.lastY = e.clientY;
   if (!pointer.touch) toCanvas(e);
   pointer.down = true;
+  if (state === 'menu') { toCanvas(e); pointer.startX = e.clientX; }
   Sfx.init();
   if (canvas.setPointerCapture) canvas.setPointerCapture(e.pointerId);
 });
 const release = () => { pointer.down = false; };
-const releaseOne = e => { if (e.pointerId === pointer.id) release(); };
+const releaseOne = e => {
+  if (e.pointerId !== pointer.id) return;
+  if (state === 'menu' && e.type === 'pointerup' && pointer.down && UI.current === 'menu') {
+    // arrastar para o lado troca de cenário; um toque joga comida
+    const dx = e.clientX - pointer.startX;
+    if (pointer.touch && Math.abs(dx) > 50) UI.stepScene(dx < 0 ? 1 : -1);
+    else tapMenu();
+  }
+  release();
+};
 canvas.addEventListener('pointerup', releaseOne);
 canvas.addEventListener('pointercancel', releaseOne);
 canvas.addEventListener('contextmenu', e => e.preventDefault());
@@ -602,12 +713,17 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('blur', () => { release(); keyHold = false; if (state === 'play' || state === 'catch') pauseGame(); });
 
 window.addEventListener('keydown', e => {
+  if (state === 'menu' && UI.current === 'menu' && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) {
+    UI.stepScene(e.code === 'ArrowRight' ? 1 : -1);
+    return;
+  }
   if (e.code === 'Space' && (state === 'play' || state === 'catch')) {
     keyHold = true;
     e.preventDefault();
   }
   if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat) {
-    if (state === 'play' || state === 'catch') pauseGame();
+    if (UI.current === 'gfx') UI.back();
+    else if (state === 'play' || state === 'catch') pauseGame();
     else if (state === 'paused') resumeGame();
     else if (e.code === 'Escape') UI.back();
   }

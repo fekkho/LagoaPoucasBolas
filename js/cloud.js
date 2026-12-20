@@ -94,6 +94,7 @@ const Cloud = {
         this.player = { nome: st.nome, foto: st.foto };
         this.admin = !!st.admin;
         Save.applyServer(st);
+        Save.loadScene();
         enterScene(Save.cenario);
       } else if (q.has('code')) {
         UI.notice('O Discord não concluiu o login. Tente de novo.');

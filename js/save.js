@@ -52,7 +52,6 @@ const Save = {
     d.games = st.partidas;
     d.totalFish = st.peixes;
     this.look = this.resolveLook();
-    if (!liveRun) this.loadScene();
     if (liveRun) {
       for (const c of liveRun.catches) this.registerCatch(FISH_BY_ID[c.id], c.cm);
       d.coins += liveRun.coins;
@@ -65,9 +64,13 @@ const Save = {
   resolveLook(extra) {
     const ids = { ...this.data.look, ...extra };
     const out = {};
-    for (const slot in DEFAULT_LOOK) out[slot] = ITEM_BY_ID[ids[slot]];
+    for (const slot in DEFAULT_LOOK) out[slot] = ids.corpo === 'corpo_f' ? Fem.item(ITEM_BY_ID[ids[slot]]) : ITEM_BY_ID[ids[slot]];
     return out;
   },
+
+  fem() { return this.data.look.corpo === 'corpo_f'; },
+  // o item com o nome e o desenho do personagem escolhido
+  view(item) { return this.fem() ? Fem.item(item) : item; },
 
   owns(item) { return (item.preco === 0 && !item.exclusivo) || !!this.data.owned[item.id]; },
 
@@ -197,6 +200,9 @@ const Sfx = {
   buy()   { [988, 1319].forEach((f, i) => this.tone(f, 0.18, 'triangle', 0.1, 0, i * 0.08)); },
   level() { [523, 784, 1046, 1568].forEach((f, i) => this.tone(f, 0.24, 'triangle', 0.11, 0, 0.5 + i * 0.1)); },
   equip() { this.tone(660, 0.08, 'triangle', 0.08); },
+  drop()  { this.tone(520, 0.12, 'sine', 0.06, -260); },
+  nibble() { this.tone(820, 0.05, 'triangle', 0.04, 200); },
+  slide() { this.tone(300, 0.14, 'sine', 0.05, 180); },
   tick()  { this.tone(1200, 0.03, 'square', 0.03); },
   end()   { [659, 523, 392, 523].forEach((f, i) => this.tone(f, 0.22, 'triangle', 0.1, 0, i * 0.15)); },
 };

@@ -516,9 +516,8 @@ const Extras = (() => {
 
   // ---------- CALÇAS ----------
   // front = perna da frente
-  function pants(c, k, pele, front, t) {
+  function pants(c, k, pele, front, t, w = front ? 11 : 10) {
     const [hx, hy, kx, ky, fx, fy] = front ? [0, -4, 30, -5, 35, 26] : [-2, -6, 24, -7, 26, 26];
-    const w = front ? 11 : 10;
     if (k.tipo === 'bermuda') {
       const mx = kx + (fx - kx) * 0.25, my = ky + (fy - ky) * 0.25;
       line(c, front ? pele.cor : pele.cor2, w - 3, [mx, my, fx, fy]);
@@ -727,12 +726,16 @@ const Extras = (() => {
   return {
     hat: at(HATS), beard: at(BEARDS), face: at(FACES),
     coat, back, pants, straps,
+    hop: -9, // instante do último pulo
     pet(c, item, t) {
       if (!item || !PETS[item.tipo]) return;
+      const k = (t - this.hop) / 0.5;
       c.save();
+      if (k > 0 && k < 1) c.translate(0, -Math.sin(k * Math.PI) * 18);
       PETS[item.tipo](c, t);
       c.restore();
     },
     ell, poly, curve, line,
+    mapas: { HATS, COATS, FACES }, // feminino.js acrescenta os desenhos dele aqui
   };
 })();

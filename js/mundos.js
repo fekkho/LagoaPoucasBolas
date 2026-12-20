@@ -1,5 +1,5 @@
 // Lagoa Poucas Bolas — desenho do rio, do mar e dos peixes de formato diferente.
-// A lagoa e os peixes comuns ficam em art.js.
+// A lagoa e os peixes comuns ficam em art.js; termas, gelo e abismo, em mundos-novos.js.
 
 const Mundos = (() => {
   const { ell, poly, curve, line } = Extras;
@@ -158,7 +158,7 @@ const Mundos = (() => {
       }
 
       // feixes de luz
-      for (let i = 0; i < Math.ceil(W / 220); i++) {
+      for (let i = 0; !Gfx.simples && i < Math.ceil(W / 220); i++) {
         const bx = 200 + i * 220 + Math.sin(t * 0.3 + i) * 24, a = 0.04 + 0.02 * Math.sin(t * 0.8 + i * 1.7);
         const lg = c.createLinearGradient(0, waterY, 0, sandY);
         lg.addColorStop(0, `rgba(235,250,215,${a})`);
@@ -302,7 +302,7 @@ const Mundos = (() => {
         c.fillStyle = `rgba(255,205,140,${0.4 - i * 0.03})`;
         c.fillRect(W * 0.62 - w / 2 + Math.sin(t * 1.5 + i) * 8, waterY + 5 + i * 5, w, 1.8);
       }
-      for (let i = 0; i < Math.ceil(W / 170); i++) {
+      for (let i = 0; !Gfx.simples && i < Math.ceil(W / 170); i++) {
         const x = 150 + i * 170 + Math.sin(t * 0.25 + i) * 40, al = 0.05 + 0.025 * Math.sin(t * 0.6 + i * 1.7);
         const g = c.createLinearGradient(0, waterY, 0, sandY);
         g.addColorStop(0, `rgba(170,220,240,${al})`);
@@ -354,6 +354,8 @@ const Mundos = (() => {
         c.stroke();
       }
     },
+    bob: true,
+    platform: (...a) => boat(...a),
     fog: ['rgba(4,22,40,0)', 'rgba(4,22,40,0.16)', 'rgba(2,12,24,0.5)'],
   };
 
@@ -447,7 +449,7 @@ const Mundos = (() => {
         }
       }
       if (sp.extras.includes('glow')) {
-        c.strokeStyle = `rgba(159,230,255,${0.5 + 0.5 * Math.sin(t * 17)})`;
+        c.strokeStyle = `rgba(159,230,255,${0.5 + 0.5 * Math.sin(t * 15)})`;
         c.lineWidth = lw * 1.3;
         c.beginPath();
         for (let i = 4; i < N - 2; i++) {
@@ -472,7 +474,7 @@ const Mundos = (() => {
         if (long) ell(c, sil || cor.accent, x1, y0 * 2 - s, ry * 0.2, ry * 0.12);
       }
       // aletas
-      const f = Math.sin(t * 5) * ry * 0.12;
+      const f = Math.sin(t * 4) * ry * 0.12;
       curve(c, sil || cor.fin, 0.5 * L, 0, [[0.36 * L, -ry * 1.15 - f, 0.18 * L, -ry * 0.75], [0.3 * L, 0, 0.18 * L, ry * 0.75], [0.36 * L, ry * 1.15 + f, 0.5 * L, 0]]);
       curve(c, paint(c, sp, L, ry, sil), 0.5 * L, 0, [[0.3 * L, -ry * 0.66, -0.04 * L, -ry * 0.5], [-0.09 * L, 0, -0.04 * L, ry * 0.5], [0.3 * L, ry * 0.66, 0.5 * L, 0]]);
       ell(c, sil || Art.shade(cor.body, -0.12), -0.09 * L, 0, 0.07 * L, ry * 0.42);
@@ -546,5 +548,5 @@ const Mundos = (() => {
     },
   };
 
-  return { rio, mar, boat, FORMAS };
+  return { rio, mar, boat, FORMAS, util: { hash, noise1, fillGrad, ridge, ground, rock } };
 })();

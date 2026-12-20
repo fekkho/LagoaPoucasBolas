@@ -1,7 +1,7 @@
 // Lagoa Poucas Bolas — telas em HTML (menu, ajuda, pausa, resultados, álbum).
 
 const UI = {
-  screens: ['menu', 'help', 'pause', 'over', 'album', 'shop', 'rank', 'worlds', 'admin'],
+  screens: ['menu', 'help', 'pause', 'over', 'album', 'shop', 'rank', 'worlds', 'admin', 'gfx'],
   albumTab: 'lagoa',
   rankBack: 'menu',
   rankTab: 'semana',
@@ -29,9 +29,13 @@ const UI = {
     this.$('btn-over-shop').onclick = () => this.showShop('over');
     this.$('btn-shop-back').onclick = () => this.back();
     this.$('btn-buy').onclick = () => this.buyOrEquip();
+    for (const id of ['corpo_m', 'corpo_f']) this.$(id).onclick = () => this.setBody(id);
+    this.$('week').onclick = () => { this.rankTab = 'semana'; this.showRank('menu'); };
     this.$('btn-rank').onclick = () => this.showRank('menu');
     this.$('btn-over-rank').onclick = () => this.showRank('over');
     this.$('btn-rank-back').onclick = () => this.back();
+    this.$('scene-prev').onclick = () => this.stepScene(-1);
+    this.$('scene-next').onclick = () => this.stepScene(1);
     this.$('btn-worlds').onclick = () => this.showWorlds();
     this.$('btn-worlds-back').onclick = () => this.back();
     this.$('btn-admin').onclick = () => this.showAdmin();
@@ -40,6 +44,9 @@ const UI = {
     this.$('btn-admin-refresh').onclick = () => this.loadAdmin();
     this.$('btn-login').onclick = () => Cloud.login();
     this.$('btn-logout').onclick = () => Cloud.logout();
+    this.$('btn-gfx').onclick = () => this.showGfx('menu');
+    this.$('btn-pause-gfx').onclick = () => this.showGfx('pause');
+    this.$('btn-gfx-back').onclick = () => this.back();
     const mute = this.$('btn-mute');
     const speaker = '<path d="M4 9h4l5-4v14l-5-4H4z"/>';
     const setMuteIcon = () => {
@@ -57,6 +64,9 @@ const UI = {
     };
   },
 
+  // telas que cobrem o jogo: não vale a pena animar a água atrás delas
+  covers() { return ['shop', 'worlds', 'rank', 'album', 'help', 'admin', 'pause'].includes(this.current); },
+
   hideAll() {
     for (const s of this.screens) this.$(s).classList.add('hidden');
   },
@@ -69,30 +79,123 @@ const UI = {
 
   // volta de álbum, loja ou ajuda para a tela de onde o jogador veio
   back() {
-    if (!['album', 'shop', 'help', 'rank', 'worlds', 'admin'].includes(this.current)) return;
+    if (this.current === 'gfx' && this.gfxBack === 'pause') { this.show('pause'); return; }
+    if (!['gfx', 'album', 'shop', 'help', 'rank', 'worlds', 'admin'].includes(this.current)) return;
     const to = this.current === 'album' ? this.albumBack : this.current === 'shop' ? this.shopBack : this.current === 'rank' ? this.rankBack : 'menu';
     if (to === 'over') this.show('over');
     else this.showMenu();
   },
 
+  // ---------- OPÇÕES GRÁFICAS ----------
+  showGfx(back) {
+    this.gfxBack = back;
+    this.show('gfx');
+    this.renderGfx();
+  },
+  renderGfx() {
+    const pick = (id, label, on, action) => {
+      const b = this.el('button', '', label);
+      b.setAttribute('aria-pressed', on);
+      b.onclick = () => {
+        action();
+        applyGfx();
+        this.renderGfx();
+        [...this.$('gfx').querySelectorAll('[aria-pressed]')].find(x => x.dataset.id === id).focus({ preventScroll: true });
+      };
+      b.dataset.id = id;
+      return b;
+    };
+    this.$('gfx-modes').replaceChildren(...Object.entries(Gfx.modos).map(([id, m]) => pick(id, m.nome, Gfx.modo === id, () => Gfx.setModo(id))));
+    this.$('gfx-desc').textContent = Gfx.modo === 'custom' ? 'Do seu jeito.' : Gfx.modos[Gfx.modo].desc;
+    this.$('gfx-rows').replaceChildren(...Gfx.campos.map(c => {
+      const row = this.el('div', 'gfx-row'), set = this.el('div', 'bodies');
+      set.setAttribute('role', 'group');
+      set.setAttribute('aria-label', c.nome);
+      set.append(...c.opcoes.map(([v, nome]) => pick(`${c.id}-${v}`, nome, Gfx.opcoes[c.id] === v, () => Gfx.setCampo(c.id, v))));
+      row.append(this.el('span', '', c.nome), set);
+      return row;
+    }));
+  },
+
   // ---------- CONTA ----------
   updateAccount() {
-    const p = Cloud.player;
-    const closed = !!Cloud.maint && !Cloud.admin;
-    this.$('play-hint').textContent = closed ? 'Em manutenção' : Cloud.logged ? '2 minutos, 3 iscas' : 'Entre com o Discord';
-    this.$('btn-play').disabled = closed || this.connecting;
+    const p = Cloud.logged ? Cloud.player : null;
+    const on = Cloud.logged, closed = !!Cloud.maint && !Cloud.admin, locked = on && !Save.unlocked(Save.cenario);
+    this.$('play-hint').textContent = closed ? 'Em manutenção' : !on ? 'Entre com o Discord' : locked ? 'Cenário bloqueado' : '2 minutos, 3 iscas';
+    this.$('btn-play').disabled = closed || locked || !!this.connecting;
+    this.$('btn-play').classList.toggle('locked', locked);
     this.$('btn-again').disabled = closed;
     this.$('maint').classList.toggle('hidden', !Cloud.maint);
     this.$('maint-text').textContent = Cloud.maint || '';
     this.$('btn-admin').classList.toggle('hidden', !Cloud.admin);
-    this.$('shop-hint').textContent = Cloud.logged ? 'Varas, visual e códigos' : 'Entre com o Discord';
-    this.$('btn-login').classList.toggle('hidden', Cloud.logged);
-    this.$('account').classList.toggle('hidden', !Cloud.logged);
-    if (!p) return;
-    this.$('account-name').textContent = p.nome;
-    this.$('account-pic').replaceChildren(this.avatar(p));
+    this.$('btn-login').classList.toggle('hidden', on);
+    this.$('btn-logout').classList.toggle('hidden', !on);
+    this.$('account').classList.toggle('guest', !on);
+
+    // cartão do jogador
+    const d = Save.data, xp = Save.xp(), n = nivelDe(xp), top = n >= NIVEL_MAX;
+    const from = xpDoNivel(n), to = xpDoNivel(n + 1), part = top ? 1 : (xp - from) / (to - from);
+    this.$('account-name').textContent = p ? p.nome : 'Visitante';
+    this.$('account-title').textContent = p ? tituloDe(n, Save.fem()) : 'Entre para pescar e salvar';
+    this.$('account-level').textContent = n;
+    this.$('account-ring').style.setProperty('--p', `${part * 100}%`);
+    this.$('account-ring').title = `Nível ${n}`;
+    this.$('account-bar').style.width = `${part * 100}%`;
+    this.$('account-xp').textContent = top ? 'Nível máximo' : `Faltam ${(to - xp).toLocaleString('pt-BR')} XP para o nível ${n + 1}`;
+    const key = p ? `${p.nome}|${p.foto}` : '';
+    if (this.picKey !== key) { // não recarrega a foto à toa
+      this.picKey = key;
+      this.$('account-pic').replaceChildren(this.avatar(p || { nome: '?' }));
+    }
+    const num = v => v.toLocaleString('pt-BR');
+    this.$('menu-stats').innerHTML = [['Recorde', num(d.bestScore)], ['Peixes', num(d.totalFish)], ['Partidas', num(d.games)]]
+      .map(([k, v]) => `<span><b>${v}</b>${k}</span>`).join('');
   },
 
+  // ---------- ESCOLHA DO CENÁRIO NO MENU ----------
+  stepScene(dir) {
+    const i = CENARIOS.findIndex(c => c.id === Save.cenario);
+    this.goScene(CENARIOS[(i + dir + CENARIOS.length) % CENARIOS.length].id);
+  },
+  goScene(id) {
+    if (id === Save.cenario) return;
+    Sfx.init();
+    Sfx.slide();
+    enterScene(id);
+    this.renderScene();
+    this.updateAccount();
+    const cv = this.$('game');
+    cv.classList.remove('swap');
+    void cv.offsetWidth; // reinicia a transição
+    cv.classList.add('swap');
+  },
+  // o que falta para abrir o cenário
+  requirements(c) {
+    const prev = CENARIOS[CENARIOS.indexOf(c) - 1];
+    if (!prev || Save.unlocked(c.id)) return [];
+    const found = Save.speciesFound(prev.id), all = fishOf(prev.id).length;
+    return [
+      { ok: Save.nivel() >= c.nivel, texto: `Chegar ao nível ${c.nivel} (você está no ${Save.nivel()})` },
+      { ok: found === all, texto: `Pescar todas as espécies de ${prev.nome} (${found} de ${all})` },
+    ];
+  },
+  renderScene() {
+    const c = CENARIO_BY_ID[Save.cenario], open = Save.unlocked(c.id), all = fishOf(c.id).length, found = Save.speciesFound(c.id);
+    this.locked = !open;
+    this.$('menu-world').textContent = c.nome;
+    this.$('scene-lock').classList.toggle('hidden', open);
+    const info = this.$('scene-info');
+    if (open) info.innerHTML = `<p>${c.desc}</p><p class="found">${found === all ? 'Álbum completo' : `${found} de ${all} espécies`}</p>`;
+    else info.innerHTML = `<ul class="reqs">${this.requirements(c).map(r => `<li class="${r.ok ? 'ok' : ''}">${r.texto}</li>`).join('')}</ul>`;
+    this.$('scene-dots').replaceChildren(...CENARIOS.map(x => {
+      const b = document.createElement('button');
+      b.className = (x === c ? 'on' : '') + (Save.unlocked(x.id) ? '' : ' shut');
+      b.title = x.nome;
+      b.setAttribute('aria-label', x.nome);
+      b.onclick = () => this.goScene(x.id);
+      return b;
+    }));
+  },
   avatar(p) {
     const letter = document.createElement('span');
     letter.className = 'avatar';
@@ -130,6 +233,7 @@ const UI = {
 
   // situação do salvamento, na tela de resultado
   setSync(r, status, detail) {
+    if (status === 'saved') { this.rankCache = {}; if (this.current === 'menu') this.loadWeek(); }
     if (status === 'error' && this.current !== 'over') this.notice(`Partida não salva. ${detail}`);
     if (r !== run) return;
     const el = this.$('over-sync');
@@ -156,86 +260,201 @@ const UI = {
     this.loadRank();
   },
 
-  async loadRank() {
-    const tabs = this.$('rank-tabs');
-    tabs.replaceChildren();
-    for (const [id, nome] of [['semana', 'Semana'], ['geral', 'Geral'], ['pessoal', 'Pessoal']]) {
-      const b = document.createElement('button');
-      b.textContent = nome;
-      b.className = id === this.rankTab ? 'on' : '';
-      b.onclick = () => { this.rankTab = id; this.loadRank(); };
-      tabs.appendChild(b);
+  // guarda cada ranking por 1 minuto, para não perguntar ao banco à toa
+  rankCache: {},
+  ranking(tipo) {
+    const key = `${tipo}|${Cloud.logged}`, c = this.rankCache[key];
+    if (c && Date.now() - c.em < 60000) return c.dados;
+    const cache = this.rankCache;
+    const dados = Cloud.queue // espera a última partida terminar de salvar
+      .then(() => (tipo === 'pessoal' ? Cloud.rpc('lagoa_minhas') : Cloud.rpc('lagoa_ranking', { p_tipo: tipo })));
+    cache[key] = { em: Date.now(), dados };
+    dados.catch(() => { delete cache[key]; });
+    return dados;
+  },
+
+  // a semana vira na segunda-feira, meia-noite de Brasília (mesma regra do banco)
+  weekLeft(now = Date.now()) {
+    const br = new Date(now - 3 * 3600e3), dia = (br.getUTCDay() + 6) % 7;
+    const fim = Date.UTC(br.getUTCFullYear(), br.getUTCMonth(), br.getUTCDate() + 7 - dia) + 3 * 3600e3;
+    const h = Math.ceil((fim - now) / 3600e3);
+    return h > 48 ? `${Math.floor(h / 24)} dias` : h > 1 ? `${h} horas` : 'menos de 1 hora';
+  },
+
+  el(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  },
+  // retrato pequeno do cenário, pintado uma vez só
+  thumbs: {},
+  sceneThumb(id) {
+    if (!CENARIO_BY_ID[id]) id = 'lagoa';
+    if (!this.thumbs[id]) {
+      const cv = document.createElement('canvas');
+      cv.width = 400;
+      cv.height = 220;
+      const g = cv.getContext('2d');
+      g.scale(0.5, 0.5);
+      Art.drawThumb(g, 800, 440, 170, 415, 2, 0.5, id);
+      this.thumbs[id] = `url(${cv.toDataURL('image/jpeg', 0.85)})`;
     }
-    const tab = this.rankTab;
+    return this.thumbs[id];
+  },
+
+  // ---------- CARTÃO DA SEMANA, NO MENU ----------
+  async loadWeek() {
+    const box = this.$('week-list');
+    this.$('week-left').textContent = `Zera em ${this.weekLeft()}`;
+    if (!Cloud.configured() || !location.protocol.startsWith('http')) { this.$('week').classList.add('hidden'); return; }
+    const say = text => box.replaceChildren(this.el('p', 'week-msg', text));
+    if (!box.childElementCount) say('Carregando…');
+    const ticket = this.weekTicket = {};
+    try {
+      const d = await this.ranking('semana');
+      if (ticket !== this.weekTicket) return;
+      if (!d.top.length) { say('Ninguém pescou nesta semana. O 1º lugar está livre!'); return; }
+      const rows = d.top.slice(0, 5);
+      if (d.eu && !rows.some(r => r.eu)) rows.splice(rows.length < 5 ? rows.length : 4, 1, d.eu);
+      box.replaceChildren(...rows.map(r => {
+        const row = this.el('span', `week-row p${Math.min(r.pos, 4)}${r.eu ? ' me' : ''}`);
+        row.append(this.el('b', 'pos', r.pos), this.avatar(r), this.el('span', 'who', r.eu ? 'Você' : r.nome), this.el('b', 'pts', r.pontos.toLocaleString('pt-BR')));
+        return row;
+      }));
+    } catch (e) {
+      if (ticket === this.weekTicket) say('Não deu para carregar o ranking.');
+    }
+  },
+
+  // ---------- PÁGINA DE RANKING ----------
+  async loadRank() {
+    const tab = this.rankTab, list = this.$('rank-list'), pod = this.$('podium'), me = this.$('rank-me');
+    this.$('rank-tabs').replaceChildren(...[['semana', 'Semana'], ['geral', 'Geral'], ['pessoal', 'Minhas']].map(([id, nome]) => {
+      const b = this.el('button', '', nome);
+      b.setAttribute('aria-pressed', id === tab);
+      b.onclick = () => { this.rankTab = id; this.loadRank(); };
+      return b;
+    }));
     this.$('rank-hint').textContent = {
-      semana: 'A melhor partida de cada um nesta semana. Zera toda segunda-feira, à meia-noite.',
-      geral: 'A melhor partida de cada um desde sempre.',
+      semana: `A melhor partida de cada um. Zera em ${this.weekLeft()}.`,
+      geral: 'A melhor partida de cada um, desde sempre.',
       pessoal: 'Suas 20 melhores partidas.',
     }[tab];
-    const list = this.$('rank-list');
+    const body = this.$('rank-body');
     const msg = (text, label, action) => {
-      const p = document.createElement('p');
-      p.className = 'rank-msg';
-      p.textContent = text;
+      body.classList.add('solo');
+      const p = this.el('p', 'rank-msg', text);
       list.replaceChildren(p);
+      pod.replaceChildren();
+      me.replaceChildren();
       if (!label) return;
-      const b = document.createElement('button');
-      b.className = 'btn';
-      b.textContent = label;
+      const b = this.el('button', 'btn', label);
       b.onclick = action;
       p.append(document.createElement('br'), b);
     };
+    const ticket = this.rankTicket = {};
     if (tab === 'pessoal' && !Cloud.logged) {
       msg('Entre para ver suas melhores partidas.', 'Entrar com Discord', () => Cloud.login());
       return;
     }
     msg('Carregando…');
-    const ticket = this.rankTicket = {};
+    let data;
     try {
-      await Cloud.queue; // espera a última partida terminar de salvar
-      const data = await (tab === 'pessoal' ? Cloud.rpc('lagoa_minhas') : Cloud.rpc('lagoa_ranking', { p_tipo: tab }));
-      if (ticket !== this.rankTicket) return;
-      const rows = tab === 'pessoal' ? data : data.top;
-      if (!rows.length) {
-        msg(tab === 'semana' ? 'Ninguém pescou nesta semana ainda. O primeiro lugar está livre.' : 'Nenhuma partida registrada ainda.');
-        return;
-      }
-      list.replaceChildren(...rows.map(r => this.rankRow(r, tab)));
-      if (tab !== 'pessoal' && data.eu && !rows.some(r => r.eu)) {
-        const mine = this.rankRow(data.eu, tab);
-        mine.classList.add('apart');
-        list.appendChild(mine);
-      }
+      data = await this.ranking(tab);
     } catch (e) {
       if (ticket === this.rankTicket) msg(Cloud.message(e), Cloud.configured() ? 'Tentar de novo' : null, () => this.loadRank());
+      return;
     }
+    if (ticket !== this.rankTicket) return;
+    const rows = tab === 'pessoal' ? data : data.top;
+    if (!rows.length) {
+      msg(tab === 'semana' ? 'Ninguém pescou nesta semana ainda. O primeiro lugar está livre.' : 'Nenhuma partida registrada ainda.');
+      return;
+    }
+    body.classList.remove('solo');
+    list.scrollTop = body.scrollTop = 0;
+    if (tab === 'pessoal') {
+      pod.className = 'podium mine';
+      pod.replaceChildren(this.bestCard(rows));
+      list.replaceChildren(...rows.map(r => this.rankRow(r, rows[0].pontos, true)));
+      me.replaceChildren();
+      return;
+    }
+    pod.className = 'podium';
+    pod.replaceChildren(...[0, 1, 2].map(i => this.podiumPlace(rows[i], i)));
+    const rest = rows.slice(3);
+    list.replaceChildren(...rest.map(r => this.rankRow(r, rows[0].pontos)));
+    if (!rest.length) list.replaceChildren(this.el('p', 'rank-msg', 'Do 4º lugar em diante ainda está tudo livre.'));
+    me.replaceChildren(...this.myPlace(data, rows));
   },
 
-  rankRow(r, tab) {
-    const row = document.createElement('div');
-    row.className = `rank-row${r.eu ? ' me' : ''}${r.pos <= 3 ? ' top' : ''}`;
-    const cell = (cls, text) => {
-      const s = document.createElement('span');
-      s.className = cls;
-      s.textContent = text;
-      row.appendChild(s);
-      return s;
-    };
-    cell('pos', `${r.pos}º`);
-    const vara = (ITEM_BY_ID[r.vara] || ITEM_BY_ID.vara_bambu).nome;
-    const onde = CENARIO_BY_ID[r.cenario] ? `${CENARIO_BY_ID[r.cenario].nome} · ` : '';
-    if (tab === 'pessoal') {
-      const when = new Date(r.fim).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' });
-      cell('who', when);
-      cell('rod', `${onde}${r.peixes} peixes · ${vara}`);
+  podiumPlace(r, i) {
+    const box = this.el('div', `place p${i + 1}${r && r.eu ? ' me' : ''}`);
+    const who = this.el('div', 'place-who'), base = this.el('div', 'place-base');
+    if (!r) {
+      who.append(this.avatar({ nome: '?' }), this.el('b', 'who', 'Vaga livre'));
+      base.append(this.el('span', 'place-n', i + 1));
+      box.classList.add('vago');
     } else {
-      row.appendChild(this.avatar(r));
-      cell('who', r.nome);
-      if (r.nivel) cell('lvl', `Nível ${r.nivel}`);
-      cell('rod', onde + vara);
+      who.append(this.avatar(r), this.el('b', 'who', r.nome), this.el('small', '', r.nivel ? `Nível ${r.nivel}` : ''));
+      base.style.backgroundImage = `linear-gradient(rgba(8,16,21,0.25), rgba(8,16,21,0.82)), ${this.sceneThumb(r.cenario)}`;
+      base.append(this.el('span', 'place-n', r.pos), this.el('b', 'place-pts', r.pontos.toLocaleString('pt-BR')),
+        this.el('small', '', (CENARIO_BY_ID[r.cenario] || CENARIOS[0]).nome), this.el('small', 'rod', (ITEM_BY_ID[r.vara] || ITEM_BY_ID.vara_bambu).nome));
     }
-    cell('pts', r.pontos.toLocaleString('pt-BR'));
+    box.append(who, base);
+    return box;
+  },
+
+  // resumo da aba "Minhas"
+  bestCard(rows) {
+    const b = rows[0], num = v => v.toLocaleString('pt-BR');
+    const card = this.el('div', 'best-card');
+    card.style.backgroundImage = `linear-gradient(rgba(8,16,21,0.2), rgba(8,16,21,0.88) 75%), ${this.sceneThumb(b.cenario)}`;
+    const st = this.el('div', 'best-stats');
+    for (const [k, v] of [['Peixes', num(b.peixes)], ['Média', num(Math.round(rows.reduce((s, r) => s + r.pontos, 0) / rows.length))], ['Partidas', num(Save.data.games)]]) {
+      const s = this.el('span', '', k);
+      s.prepend(this.el('b', '', v));
+      st.append(s);
+    }
+    card.append(this.el('span', 'best-label', 'Sua melhor partida'), this.el('b', 'best-pts', num(b.pontos)),
+      this.el('span', '', `${(CENARIO_BY_ID[b.cenario] || CENARIOS[0]).nome}, ${this.day(b.fim)}`), st);
+    return card;
+  },
+  day(d) { return new Date(d).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }); },
+
+  rankRow(r, lider, mine) {
+    const row = this.el('div', `rank-row${r.eu ? ' me' : ''}${mine && r.pos === 1 ? ' top' : ''}`);
+    row.style.setProperty('--w', `${Math.max(2, (r.pontos / lider) * 100)}%`);
+    const vara = (ITEM_BY_ID[r.vara] || ITEM_BY_ID.vara_bambu).nome, onde = (CENARIO_BY_ID[r.cenario] || CENARIOS[0]).nome;
+    const pic = this.el('i', 'spot');
+    pic.style.backgroundImage = this.sceneThumb(r.cenario);
+    const who = this.el('div', 'who');
+    who.append(this.el('b', '', mine ? this.day(r.fim) : r.nome), this.el('small', '', mine ? `${onde}, ${r.peixes} peixes, ${vara}` : `${r.nivel ? `Nível ${r.nivel}, ` : ''}${onde}, ${vara}`));
+    row.append(this.el('span', 'pos', `${r.pos}º`));
+    if (!mine) row.append(this.avatar(r));
+    row.append(who, pic, this.el('b', 'pts', r.pontos.toLocaleString('pt-BR')));
     return row;
+  },
+
+  // rodapé: onde você está e quanto falta para subir
+  myPlace(data, rows) {
+    const eu = data.eu;
+    if (!eu) {
+      const p = this.el('div', 'my-hint');
+      const b = this.el('button', 'btn', Cloud.logged ? 'Ir pescar' : 'Entrar com Discord');
+      b.onclick = () => (Cloud.logged ? this.showMenu() : Cloud.login());
+      p.append(this.el('span', '', Cloud.logged ? 'Você ainda não aparece neste ranking.' : 'Entre para disputar o ranking.'), b);
+      return [p];
+    }
+    const acima = rows.filter(r => r.pontos > eu.pontos).pop(), num = v => v.toLocaleString('pt-BR');
+    const naLista = rows.some(r => r.eu);
+    const hint = !acima ? 'Você está em primeiro. Segura essa vara!'
+      : naLista ? `Faltam ${num(acima.pontos - eu.pontos + 1)} pontos para passar ${acima.nome}.`
+        : `Faltam ${num(acima.pontos - eu.pontos + 1)} pontos para entrar no top ${rows.length}.`;
+    if (naLista) return [this.el('p', 'my-hint', hint)]; // a sua linha já está destacada na lista
+    const row = this.rankRow({ ...eu, eu: true }, rows[0].pontos);
+    return [this.el('p', 'my-hint', hint), row];
   },
 
   updateCoins() {
@@ -243,16 +462,12 @@ const UI = {
   },
 
   showMenu() {
-    const d = Save.data;
-    this.$('menu-album').textContent = `${Save.speciesFound()} de ${FISH.length} espécies`;
-    this.$('menu-stats').innerHTML =
-      `<span>Recorde <b>${d.bestScore.toLocaleString('pt-BR')}</b></span>` +
-      `<span>Peixes pescados <b>${d.totalFish.toLocaleString('pt-BR')}</b></span>` +
-      `<span>Partidas <b>${d.games}</b></span>`;
-    this.$('menu-world').textContent = CENARIO_BY_ID[Save.cenario].nome;
-    this.$('menu-level').replaceChildren(this.levelBar());
+    this.$('menu-album').textContent = `${Save.speciesFound()} de ${FISH.length}`;
+    this.$('menu-gfx').textContent = { auto: 'Auto', leve: 'Leve', maximo: 'Máximo' }[Gfx.modo] || 'Seu jeito';
+    this.renderScene();
     this.updateCoins();
     this.updateAccount();
+    this.loadWeek();
     // a entrada animada só aparece na primeira vez
     if (this.menuSeen) this.$('menu').classList.add('seen');
     this.menuSeen = true;
@@ -392,22 +607,30 @@ const UI = {
   // ---------- LOJA ----------
   showShop(back) {
     this.shopBack = back;
-    this.shopItem = Save.look[this.shopTab] || Save.look.chapeu;
+    this.shopItem = this.shopDefault(this.shopTab);
     this.renderShop();
     this.show('shop');
   },
 
+  // os especiais (de código) ficam no fim da aba, depois do mais caro
+  shopItems(tab) {
+    return ITEMS.filter(i => i.slot === tab).sort((a, b) => !!a.exclusivo - !!b.exclusivo || a.preco - b.preco);
+  },
+  // o que aparece na prévia ao abrir a aba
+  shopDefault(tab) { return ITEM_BY_ID[(Save.look[tab] || Save.look.chapeu).id]; },
+
   renderShop() {
     this.updateCoins();
+    for (const id of ['corpo_m', 'corpo_f']) this.$(id).setAttribute('aria-pressed', Save.data.look.corpo === id);
     const tabs = this.$('shop-tabs');
     tabs.innerHTML = '';
     for (const s of [...SLOTS, { id: 'codigo', nome: 'Código' }]) {
       const b = document.createElement('button');
-      b.textContent = s.nome;
+      b.textContent = s.id === 'barba' && Save.fem() ? 'Cabelo' : s.nome;
       b.className = s.id === this.shopTab ? 'on' : '';
       b.onclick = () => {
         this.shopTab = s.id;
-        this.shopItem = Save.look[s.id] || Save.look.chapeu;
+        this.shopItem = this.shopDefault(s.id);
         this.renderShop();
         this.$('shop-grid').scrollTop = 0;
       };
@@ -421,14 +644,15 @@ const UI = {
     this.$('shop-code').classList.toggle('hidden', !onCode);
     grid.classList.toggle('hidden', onCode);
     if (onCode) this.renderCode();
-    const order = i => (i.exclusivo ? 1 : i.preco);
-    for (const item of ITEMS.filter(i => i.slot === this.shopTab).sort((a, b) => order(a) - order(b))) {
+    let especial = false;
+    for (const item of this.shopItems(this.shopTab)) {
+      if (item.exclusivo && !especial) { especial = true; grid.appendChild(this.el('h3', 'shop-sep', 'Chapéus especiais')); }
       const owned = Save.owns(item), on = Save.equipped(item);
       const card = document.createElement('button');
       card.className = 'shop-card' + (item === this.shopItem ? ' sel' : '') + (on ? ' on' : '');
       card.appendChild(this.itemCanvas(item, 150, 96));
       const name = document.createElement('b');
-      name.textContent = item.nome;
+      name.textContent = Save.view(item).nome;
       card.appendChild(name);
       const st = document.createElement('span');
       if (on) { st.className = 'st equipped'; st.textContent = 'Equipado'; }
@@ -448,7 +672,7 @@ const UI = {
 
   renderShopInfo() {
     const item = this.shopItem;
-    this.$('shop-name').textContent = item.nome;
+    this.$('shop-name').textContent = Save.view(item).nome;
     this.$('shop-desc').textContent = item.desc || 'Só visual: não muda a pescaria.';
     const pct = v => `${v > 1 ? '+' : '−'}${Math.round(Math.abs(v - 1) * 100)}%`;
     const fx = [];
@@ -467,6 +691,22 @@ const UI = {
     else if (item.exclusivo) { btn.textContent = 'Resgatar com código'; btn.disabled = false; }
     else if (missing > 0) { btn.textContent = `Faltam ${missing.toLocaleString('pt-BR')} moedas`; btn.disabled = true; }
     else { btn.textContent = `Comprar por ${item.preco.toLocaleString('pt-BR')}`; btn.disabled = false; }
+  },
+
+  // troca entre pescador e pescadora
+  async setBody(id) {
+    if (Save.data.look.corpo === id || this.bodyBusy) return;
+    Sfx.init();
+    this.bodyBusy = true;
+    try {
+      if (Cloud.logged) await Cloud.shop('equip', ITEM_BY_ID[id]);
+      else Save.equip(ITEM_BY_ID[id]);
+      Sfx.equip();
+    } catch (e) {
+      this.notice(Cloud.message(e));
+    }
+    this.bodyBusy = false;
+    if (this.current === 'shop') this.renderShop();
   },
 
   async buyOrEquip() {
@@ -514,6 +754,7 @@ const UI = {
           this.shopTab = item.slot;
           this.shopItem = item;
           this.renderShop();
+          this.$('shop-grid').querySelector('.sel').scrollIntoView({ block: 'center' });
         }
       } catch (err) {
         msg.className = 'code-msg bad';
@@ -525,10 +766,11 @@ const UI = {
 
   // miniatura: o pescador com o item, enquadrado na parte que muda
   itemCanvas(item, w, h) {
+    const fem = Save.fem();
     const alto = ['viseira', 'bone', 'gorro', 'balde', 'palha', 'capitao', 'nenhum', 'bandana', 'aviador'].includes(item.tipo);
     const [fx, fy, s] = item.tipo === 'betta' ? [-4, -80, 1.6] : {
       vara: [66, -62, 0.62], chapeu: alto ? [6, -70, 2] : [6, -76, 1.6], casaco: [4, -26, 1.45],
-      calca: [18, 8, 1.6], barba: [10, -50, 1.95], pele: [6, -60, 2],
+      calca: [18, 8, 1.6], barba: fem ? [0, -52, 1.45] : [10, -50, 1.95], pele: [6, -60, 2],
       rosto: [13, -62, 2.4], pet: [-42, -28, 1.42],
     }[item.slot];
     const dpr = Math.min(3, (window.devicePixelRatio || 1) * 1.5);
@@ -573,7 +815,7 @@ const UI = {
   // ---------- CENÁRIOS ----------
   showWorlds() {
     const grid = this.$('world-grid');
-    grid.replaceChildren(...CENARIOS.map((c, i) => {
+    grid.replaceChildren(...CENARIOS.map(c => {
       const open = Save.unlocked(c.id), here = c.id === Save.cenario;
       const card = document.createElement('article');
       card.className = `world${open ? '' : ' locked'}${here ? ' on' : ''}`;
@@ -581,21 +823,16 @@ const UI = {
       cv.width = 800;
       cv.height = 440;
       const g = cv.getContext('2d');
-      Art.drawBackground(g, 800, 440, 170, 415, 2, 1, c.id);
+      Art.drawThumb(g, 800, 440, 170, 415, 2, 1, c.id);
       const fs = fishOf(c.id);
       [[fs[2], 250, 250, 1], [fs[8], 520, 300, -1], [fs[0], 620, 225, -1]].forEach(([f, x, y, dir]) =>
         Art.drawFish(g, f, x, y, 1.3, dir, 1, { silhouette: open ? null : 'rgba(6,16,22,0.8)' }));
       const body = document.createElement('div');
       body.className = 'world-body';
-      const prev = CENARIOS[i - 1];
-      const reqs = !prev || open ? [] : [
-        [Save.nivel() >= c.nivel, `Chegar ao nível ${c.nivel} (você está no ${Save.nivel()})`],
-        [Save.speciesFound(prev.id) === fishOf(prev.id).length,
-          `Pescar todas as espécies de ${prev.nome} (${Save.speciesFound(prev.id)} de ${fishOf(prev.id).length})`],
-      ];
+      const reqs = this.requirements(c);
       body.innerHTML = `<h3>${c.nome}</h3><p>${c.desc}</p>` +
         (open ? `<p class="found">${Save.speciesFound(c.id)} de ${fs.length} espécies no álbum</p>` : '') +
-        (reqs.length ? `<ul>${reqs.map(([ok, text]) => `<li class="${ok ? 'ok' : ''}">${text}</li>`).join('')}</ul>` : '');
+        (reqs.length ? `<ul class="reqs">${reqs.map(r => `<li class="${r.ok ? 'ok' : ''}">${r.texto}</li>`).join('')}</ul>` : '');
       const b = document.createElement('button');
       b.className = 'btn' + (open && !here ? ' big' : '');
       b.textContent = !open ? 'Bloqueado' : here ? 'Você está aqui' : 'Ir para cá';

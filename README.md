@@ -4,7 +4,7 @@
 
 # Lagoa Poucas Bolas
 
-**Pesque, colecione e equipe seu pescador.**
+**Pesque, colecione e monte seu personagem.**
 
 Um jogo de pesca para o navegador, no computador e no celular.
 
@@ -18,13 +18,15 @@ Um jogo de pesca para o navegador, no computador e no celular.
 
 Você tem **2 minutos** e **3 iscas**. Leve o anzol até os peixes, desvie do lixo e vença a briga na barra. Peixes seguidos aumentam o combo, peixes raros dão segundos extras, e tudo o que você pesca vira moeda.
 
-- **3 cenários:** lagoa, rio de corredeira e mar aberto
-- **42 espécies** em 5 raridades, cada uma com seu jeito de brigar
+- **6 cenários:** lagoa, rio, mar aberto, fontes termais, lago congelado e fossa abissal
+- **84 espécies** em 5 raridades, cada uma com seu jeito de brigar
 - **Níveis:** todo peixe dá XP, e cada nível novo paga um prêmio em moedas
 - **Álbum** com a quantidade e o maior exemplar de cada peixe
-- **Loja** com 5 varas e 97 opções de visual: chapéus, roupas, barbas, acessórios e companheiros de pesca
+- **Pescador ou pescadora:** troque quando quiser, e tudo o que você comprou vale para os dois
+- **Loja** com 5 varas e 97 opções de visual: chapéus, roupas, barbas, cabelos, acessórios e companheiros de pesca
 - **Códigos de resgate** que liberam itens exclusivos
-- **Rankings** da semana, geral e pessoal
+- **Rankings** da semana, geral e pessoal, com pódio e o top da semana no menu
+- **Opções gráficas:** automático, leve (esquenta menos e poupa bateria) ou máximo
 - **Login com Discord**, com o progresso salvo na conta
 
 ## Como jogar
@@ -43,13 +45,16 @@ Você tem **2 minutos** e **3 iscas**. Leve o anzol até os peixes, desvie do li
 
 ## Cenários
 
-<img src="imagens/print-cenarios.png" width="800" alt="Os três cenários: lagoa, rio de corredeira e mar aberto">
+<img src="imagens/print-cenarios.png" width="800" alt="Os seis cenários do jogo">
 
 | Cenário | Para liberar | Pontos | Moedas | XP |
 |---|---|---:|---:|---:|
 | Lagoa | – | x1 | x1 | x1 |
 | Rio de corredeira | Nível 8 e todas as espécies da lagoa | x1,2 | x1,5 | x1,5 |
 | Mar aberto | Nível 16 e todas as espécies do rio | x1,4 | x2 | x2 |
+| Fontes termais | Nível 22 e todas as espécies do mar | x1,6 | x2,5 | x2,5 |
+| Lago congelado | Nível 28 e todas as espécies das termas | x1,8 | x3 | x3 |
+| Fossa abissal | Nível 34 e todas as espécies do gelo | x2 | x3,5 | x3,5 |
 
 ## Raridades
 
@@ -78,6 +83,8 @@ Valores base, na lagoa. Peixes maiores rendem até 50% a mais em pontos e moedas
 <div align="center">
 
 <img src="imagens/print-menu.png" width="49%" alt="Menu inicial"> <img src="imagens/print-loja.png" width="49%" alt="Loja de varas e roupas">
+
+<img src="imagens/print-ranking.png" width="98%" alt="Ranking da semana com pódio">
 
 <img src="imagens/print-album.png" width="66%" alt="Álbum de peixes"> <img src="imagens/print-celular.png" width="18.5%" alt="Partida no celular em pé">
 
@@ -112,8 +119,9 @@ Depois abra <http://localhost:5510>. O login só funciona se esse endereço esti
 | `js/items.js` | Varas e roupas da loja |
 | `js/game.js` | Partida, pontuação e controles |
 | `js/catch.js` | Barra de pesca |
-| `js/art.js`, `js/mundos.js` | Desenho dos cenários e dos peixes |
-| `js/angler.js`, `js/extras.js` | Desenho do pescador, das roupas e dos companheiros |
+| `js/graficos.js` | Opções gráficas |
+| `js/art.js`, `js/mundos.js`, `js/mundos-novos.js` | Desenho dos cenários e dos peixes |
+| `js/angler.js`, `js/extras.js`, `js/feminino.js` | Desenho do pescador e da pescadora, das roupas e dos companheiros |
 | `js/ui.js` | Menu, cenários, loja, álbum, ranking, resultado e painel |
 | `js/save.js`, `js/cloud.js` | Progresso, login e comunicação com o banco |
 | `supabase/lagoa.sql` | Tabelas e regras do banco |
